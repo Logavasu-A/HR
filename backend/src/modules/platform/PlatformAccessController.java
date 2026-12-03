@@ -34,8 +34,8 @@ public class PlatformAccessController {
     @GetMapping
     public List<Map<String, Object>> list() {
         return jdbc.queryForList("""
-                select u.id, u.username, u.active, r.role from public.platform_users u
-                left join hrms_rls.platform_role r on r.user_id = u.id order by u.username
+                select u.id, u.username, u.active, r.role from platform_users u
+                left join hrms_security.platform_roles r on r.user_id = u.id order by u.username
                 """);
     }
 
@@ -48,7 +48,7 @@ public class PlatformAccessController {
         }
         if (actor.id().equals(id)) throw ApiException.forbidden("You cannot change your own platform role.");
         var locked = jdbc.queryForList("""
-                select id from public.platform_users where id in (?, ?) order by id for update
+                select id from platform_users where id in (?, ?) order by id for update
                 """, UUID.class, actor.id(), id);
         if (locked.size() != 2) throw ApiException.notFound("Platform account not found.");
         var actorRole = role(actor.id());
@@ -66,16 +66,16 @@ public class PlatformAccessController {
         }
         if (previous == next) return;
         if (next == null) {
-            jdbc.update("delete from hrms_rls.platform_role where user_id = ?", id);
+            jdbc.update("delete from hrms_security.platform_roles where user_id = ?", id);
         } else {
             jdbc.update("""
-                    insert into hrms_rls.platform_role (user_id, role) values (?, ?)
+                    insert into hrms_security.platform_roles (user_id, role) values (?, ?)
                     on conflict (user_id) do update set role = excluded.role
                     """, id, next.name());
         }
-        jdbc.update("delete from public.platform_sessions where user_id = ?", id);
+        jdbc.update("delete from platform_sessions where user_id = ?", id);
         jdbc.update("""
-                insert into public.platform_audit_event
+                insert into platform_audit_event
                     (actor, actor_id, action, reason, request_method, request_path, http_status, request_id, remote_address)
                 values (?, ?, 'PLATFORM_ROLE_CHANGE', ?, 'PUT', ?, 200, ?, ?)
                 """, actor.username(), actor.id(),
@@ -85,7 +85,7 @@ public class PlatformAccessController {
     }
 
     private PlatformRole role(UUID id) {
-        return jdbc.query("select role from hrms_rls.platform_role where user_id = ?",
+        return jdbc.query("select role from hrms_security.platform_roles where user_id = ?",
                 (row, index) -> PlatformRole.valueOf(row.getString(1)), id).stream().findFirst().orElse(null);
     }
 }

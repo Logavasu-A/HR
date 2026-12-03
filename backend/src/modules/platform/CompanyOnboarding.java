@@ -132,7 +132,7 @@ public class CompanyOnboarding {
         }
         String hash = digest(secret);
         UUID companyId = tenantScope.enabled()
-                ? jdbc.queryForObject("select hrms_rls.invitation_company(?)", UUID.class, hash)
+                ? jdbc.queryForObject("select hrms_security.invitation_company(?)", UUID.class, hash)
                 : jdbc.query("select tenant_id from company_admin_invitation where secret_hash = ?",
                         (rs, row) -> rs.getObject(1, UUID.class), hash).stream().findFirst().orElse(null);
         if (companyId == null) throw ApiException.badRequest("Invitation is invalid or expired");
@@ -145,7 +145,7 @@ public class CompanyOnboarding {
                 """, (rs, row) -> rs.getString(1), companyId, hash).stream().findFirst()
                 .orElseThrow(() -> ApiException.badRequest("Invitation is invalid or expired"));
         int inserted = jdbc.update("""
-                insert into app_user (tenant_id, username, email, password_hash, role_id)
+                insert into company_user (tenant_id, username, email, password_hash, role_id)
                 select ?, ?, ?, ?, id from role where tenant_id = ? and name = 'Company Admin'
                 """, companyId, email, email, passwords.encode(password), companyId);
         if (inserted != 1) throw new IllegalStateException("Initial admin role is missing");

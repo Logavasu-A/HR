@@ -1,11 +1,11 @@
-# The original local database uses the default profile. This profile is for the verified restore.
+# Use the restricted runtime role on the local HRMS database.
 server:
   address: 127.0.0.1
   port: 8081
 
 spring:
   datasource:
-    url: jdbc:postgresql://127.0.0.1:5432/hrms_isolation_20261119
+    url: jdbc:postgresql://127.0.0.1:5432/hrms?currentSchema=hrms_core
     username: hrms_isolation_app
     password: ${HRMS_ISOLATION_RUNTIME_PASSWORD}
   flyway:

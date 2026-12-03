@@ -22,29 +22,29 @@ public class IsolationRuntimeGuard {
     @PostConstruct
     public void verify() {
         Boolean safe = jdbc.queryForObject("""
-                select current_database() = 'hrms_isolation_20261119'
+                select current_database() = 'hrms'
                     and current_user = 'hrms_isolation_app'
                     and not (r.rolsuper or r.rolbypassrls or r.rolcreaterole or r.rolcreatedb or r.rolreplication)
                     and not pg_has_role(r.oid, db.datdba, 'MEMBER')
-                    and not has_schema_privilege(current_user, 'public', 'CREATE')
+                    and not has_schema_privilege(current_user, 'hrms_core', 'CREATE')
                     and not has_database_privilege(current_user, current_database(), 'CREATE')
                     and not exists (select 1 from pg_auth_members where member = r.oid)
-                    and to_regclass('hrms_rls.platform_role') is not null
-                    and to_regprocedure('hrms_rls.record_access()') is not null
+                    and to_regclass('hrms_security.platform_roles') is not null
+                    and to_regprocedure('hrms_security.record_access()') is not null
                     and (
                         select count(*) from pg_policy p join pg_class c on c.oid = p.polrelid
                         join pg_namespace n on n.oid = c.relnamespace
-                        where n.nspname = 'public' and p.polname = 'company_record_scope'
+                        where n.nspname = 'hrms_core' and p.polname = 'company_record_scope'
                           and not p.polpermissive and c.relrowsecurity and c.relforcerowsecurity
                     ) = 21
                     and not exists (
                         select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
-                        where n.nspname = 'public' and c.relowner = r.oid
+                        where n.nspname = 'hrms_core' and c.relowner = r.oid
                     )
                     and (
                         select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
                         join pg_attribute a on a.attrelid = c.oid
-                        where n.nspname = 'public' and c.relkind = 'r' and a.attname = 'tenant_id'
+                        where n.nspname = 'hrms_core' and c.relkind = 'r' and a.attname = 'tenant_id'
                           and a.attnotnull and not a.attisdropped and c.relrowsecurity and c.relforcerowsecurity
                           and exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polname = 'tenant_rows')
                     ) = 35
@@ -52,7 +52,7 @@ public class IsolationRuntimeGuard {
                 where r.rolname = current_user
                 """, Boolean.class);
         if (!Boolean.TRUE.equals(safe)) {
-            throw new IllegalStateException("The local isolation profile requires the restricted role on the verified restore.");
+            throw new IllegalStateException("The local isolation profile requires the restricted role on the hrms database.");
         }
         tenantScope.transaction(UUID.fromString("00000000-0000-0000-0000-000000000001"), status -> null);
     }

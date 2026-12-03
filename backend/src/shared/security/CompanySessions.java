@@ -32,14 +32,14 @@ public class CompanySessions {
 
     public Optional<Account> findAccount(String companyCode, String identifier) {
         if (tenantScope.enabled()) {
-            List<Account> matches = jdbc.query("select user_id, tenant_id from hrms_rls.lookup_account(?, ?, ?)",
+            List<Account> matches = jdbc.query("select user_id, tenant_id from hrms_security.lookup_account(?, ?, ?)",
                     (rs, row) -> new Account(rs.getLong(1), rs.getObject(2, UUID.class)),
                     allowAdditionalCompanies, companyCode, identifier);
             return matches.size() == 1 ? Optional.of(matches.getFirst()) : Optional.empty();
         }
         List<Account> matches = jdbc.query("""
                 select u.id, u.tenant_id
-                  from app_user u join company c on c.id = u.tenant_id
+                  from company_user u join company c on c.id = u.tenant_id
                  where (? or c.id = ?) and lower(c.code) = lower(?) and c.status = 'ACTIVE'
                    and (lower(u.username) = lower(?) or lower(u.email) = lower(?))
                  order by case when lower(u.username) = lower(?) then 0 else 1 end
@@ -66,7 +66,7 @@ public class CompanySessions {
     public boolean isActive(JwtService.CompanyToken token) {
         if (!allowAdditionalCompanies && !INITIAL_TENANT.equals(token.tenantId())) return false;
         if (tenantScope.enabled()) {
-            return Boolean.TRUE.equals(jdbc.queryForObject("select hrms_rls.session_active(?, ?, ?)",
+            return Boolean.TRUE.equals(jdbc.queryForObject("select hrms_security.session_active(?, ?, ?)",
                     Boolean.class, token.sessionId(), token.tenantId(), token.userId()));
         }
         return Boolean.TRUE.equals(jdbc.queryForObject("""

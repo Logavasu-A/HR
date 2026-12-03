@@ -59,7 +59,7 @@ public class PlatformAuditCenter {
     @PostConstruct
     void verifyMigration() {
         if (!Boolean.TRUE.equals(jdbc.queryForObject("""
-                select to_regprocedure('hrms_rls.audit_center(uuid,uuid,text,timestamptz,timestamptz,uuid,text,text,uuid,text,integer)')
+                select to_regprocedure('hrms_security.audit_center(uuid,uuid,text,timestamptz,timestamptz,uuid,text,text,uuid,text,integer)')
                     is not null
                 """, Boolean.class))) throw new IllegalStateException("Audit Center requires its local migration.");
     }
@@ -86,7 +86,7 @@ public class PlatformAuditCenter {
         }
         String transaction = jdbc.queryForObject("select pg_backend_pid()::text || ':' || pg_current_xact_id()::text", String.class);
         String entries = jdbc.queryForObject("""
-                select hrms_rls.audit_center(?,?,?,?,?,?,?,?,?,?,?)::text
+                select hrms_security.audit_center(?,?,?,?,?,?,?,?,?,?,?)::text
                 """, String.class, owner.sessionId(), owner.id(), proof(owner, transaction), start, end, companyId,
                 source, outcome, approvalId, search.strip(), page * PAGE_SIZE);
         var events = (ArrayNode) json.readTree(entries);
@@ -94,13 +94,13 @@ public class PlatformAuditCenter {
         if (events.size() > PAGE_SIZE) events.remove(PAGE_SIZE);
         UUID requestId = AuditCapture.requestId(request);
         jdbc.update("""
-                insert into public.platform_audit_event(actor,actor_id,actor_role,tenant_id,action,request_method,
+                insert into platform_audit_event(actor,actor_id,actor_role,tenant_id,action,request_method,
                     request_path,http_status,request_id,remote_address)
                 values (?,?,?,?,'AUDIT_CENTER_READ','GET','/api/platform/audit',200,?,?)
                 """, owner.username(), owner.id(), owner.role().name(), knownCompany(companyId), requestId,
                 request.getRemoteAddr());
         List<Map<String, Object>> companies = page == 0
-                ? jdbc.queryForList("select id,name from public.company order by lower(name),id")
+                ? jdbc.queryForList("select id,name from company order by lower(name),id")
                 : List.of();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("X-Request-Id", requestId.toString())
                 .body(Map.of("events", events, "hasNext", hasNext, "page", page, "companies", companies,
@@ -109,7 +109,7 @@ public class PlatformAuditCenter {
 
     private UUID knownCompany(UUID id) {
         if (id == null) return null;
-        return jdbc.query("select id from public.company where id=?", (row, index) -> row.getObject(1, UUID.class), id)
+        return jdbc.query("select id from company where id=?", (row, index) -> row.getObject(1, UUID.class), id)
                 .stream().findFirst().orElse(null);
     }
 

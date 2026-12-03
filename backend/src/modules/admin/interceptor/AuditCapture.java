@@ -45,7 +45,7 @@ public class AuditCapture {
         if (status < 400 && !"GET".equals(method) && !"HEAD".equals(method)) return;
         scope.transaction(user.tenantId(), tx -> {
             jdbc.update("""
-                    insert into public.audit_log(tenant_id,username,actor_key,actor_role,request_id,action,method,path,status,ip,at)
+                    insert into audit_log(tenant_id,username,actor_key,actor_role,request_id,action,method,path,status,ip,at)
                     values (?,?,?,?,?,?,?,?,?,?,localtimestamp)
                     """, user.tenantId(), user.username(), user.id(), user.role(), requestId(request),
                     status == 401 || status == 403 ? "AUTHORIZATION_DENIED" : "REQUEST_COMPLETED",
@@ -59,7 +59,7 @@ public class AuditCapture {
                 && !"PUT".equals(request.getMethod()) && !"DELETE".equals(request.getMethod())) return;
         String path = request.getServletPath();
         jdbc.update("""
-                insert into public.platform_audit_event(actor,actor_id,actor_role,action,request_method,request_path,
+                insert into platform_audit_event(actor,actor_id,actor_role,action,request_method,request_path,
                      http_status,request_id,remote_address)
                 values (?,?,?,?,?,?,?,?,?)
                 """, owner == null ? "anonymous" : owner.username(), owner == null ? null : owner.id(),

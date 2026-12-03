@@ -25,10 +25,10 @@ public class OwnerWorkspaces {
     private static final String CURRENT = """
             select w.id, c.id company_id, c.name, c.code, c.status, c.timezone, c.currency,
                    w.reason, w.opened_at, s.expires_at
-              from public.platform_workspace w
-              join public.company c on c.id = w.company_id
-              join public.platform_sessions s on s.id = w.session_id
-              join public.platform_users u on u.id = s.user_id
+              from platform_workspace w
+              join company c on c.id = w.company_id
+              join platform_sessions s on s.id = w.session_id
+              join platform_users u on u.id = s.user_id
              where w.session_id = ? and s.user_id = ? and u.active and s.expires_at > clock_timestamp()
             """;
 
@@ -51,8 +51,8 @@ public class OwnerWorkspaces {
     void verify() {
         if (!scope.enabled() || !Boolean.TRUE.equals(jdbc.queryForObject(
                 """
-                select to_regclass('public.platform_workspace') is not null
-                   and to_regprocedure('hrms_rls.workspace_lock_session(uuid,uuid)') is not null
+                select to_regclass('platform_workspace') is not null
+                   and to_regprocedure('hrms_security.workspace_lock_session(uuid,uuid)') is not null
                 """, Boolean.class))) {
             throw new IllegalStateException("Admin View requires the local workspace migration and tenant RLS.");
         }
@@ -88,12 +88,12 @@ public class OwnerWorkspaces {
         Workspace old = current(owner);
         if (!Objects.equals(expected, old == null ? null : old.id())) throw replaced();
         if (!Boolean.TRUE.equals(jdbc.queryForObject(
-                "select exists(select from public.company where id = ?)", Boolean.class, companyId))) {
+                "select exists(select from company where id = ?)", Boolean.class, companyId))) {
             throw ApiException.notFound("Company not found");
         }
         UUID grant = UUID.randomUUID();
         jdbc.update("""
-                insert into public.platform_workspace (session_id, id, company_id, reason) values (?, ?, ?, ?)
+                insert into platform_workspace (session_id, id, company_id, reason) values (?, ?, ?, ?)
                 on conflict (session_id) do update
                    set id = excluded.id, company_id = excluded.company_id, reason = excluded.reason,
                        opened_at = current_timestamp
@@ -110,12 +110,12 @@ public class OwnerWorkspaces {
         lockSession(owner);
         Workspace current = current(owner);
         if (current == null || !grant.equals(current.id())) throw replaced();
-        jdbc.update("delete from public.platform_workspace where session_id = ? and id = ?", owner.sessionId(), grant);
+        jdbc.update("delete from platform_workspace where session_id = ? and id = ?", owner.sessionId(), grant);
         record(owner, current, grant, "WORKSPACE_CLOSE", null, request, 204);
     }
 
     private void lockSession(PlatformAuth.Owner owner) {
-        if (!Boolean.TRUE.equals(jdbc.queryForObject("select hrms_rls.workspace_lock_session(?, ?)",
+        if (!Boolean.TRUE.equals(jdbc.queryForObject("select hrms_security.workspace_lock_session(?, ?)",
                 Boolean.class, owner.sessionId(), owner.id()))) {
             throw expired();
         }
@@ -128,7 +128,7 @@ public class OwnerWorkspaces {
     void record(PlatformAuth.Owner owner, Workspace workspace, UUID grant, String action, UUID previous,
                 Request request, int status) {
         jdbc.update("""
-                insert into public.platform_audit_event
+                insert into platform_audit_event
                     (actor, actor_id, tenant_id, workspace_id, action, previous_tenant_id, reason,
                      request_method, request_path, http_status, request_id, remote_address)
                 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

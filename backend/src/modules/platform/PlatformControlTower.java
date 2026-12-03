@@ -61,7 +61,7 @@ public class PlatformControlTower {
     @PostConstruct
     void verify() {
         if (!Boolean.TRUE.equals(jdbc.queryForObject(
-                "select to_regprocedure('hrms_rls.control_tower(date,integer,uuid)') is not null", Boolean.class))) {
+                "select to_regprocedure('hrms_security.control_tower(date,integer,uuid)') is not null", Boolean.class))) {
             throw new IllegalStateException("Control Tower requires the provisioned RLS reporting function.");
         }
     }
@@ -81,7 +81,7 @@ public class PlatformControlTower {
         YearMonth period = YearMonth.of(selectedYear, month == null ? 1 : month);
         int months = month == null ? 12 : 1;
         String document = jdbc.queryForObject(
-                "select hrms_rls.control_tower(?, ?, ?)::text", String.class, period.atDay(1), months, companyId);
+                "select hrms_security.control_tower(?, ?, ?)::text", String.class, period.atDay(1), months, companyId);
         ObjectNode result = (ObjectNode) json.readTree(document);
         if (companyId != null && result.path("companies").isEmpty()) throw ApiException.notFound("Company not found");
         boolean payrollAllowed = !finance || Boolean.TRUE.equals(jdbc.queryForObject("""
@@ -97,7 +97,7 @@ public class PlatformControlTower {
 
         UUID requestId = UUID.randomUUID();
         jdbc.update("""
-                insert into public.platform_audit_event
+                insert into platform_audit_event
                     (actor, actor_id, tenant_id, action, reason, request_method, request_path, http_status, request_id, remote_address)
                 values (?, ?, ?, 'CONTROL_TOWER_READ', ?, 'GET', '/api/platform/control-tower', 200, ?, ?)
                 """, owner.username(), owner.id(), companyId,

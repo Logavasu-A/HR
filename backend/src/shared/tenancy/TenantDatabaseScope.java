@@ -74,7 +74,7 @@ public class TenantDatabaseScope {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("Tenant RLS context requires an active transaction.");
         }
-        UUID bound = jdbc.queryForObject("select hrms_rls.current_tenant()", UUID.class);
+        UUID bound = jdbc.queryForObject("select hrms_security.current_tenant()", UUID.class);
         if (tenant.equals(bound)) return;
         if (bound != null) throw new IllegalStateException("A different tenant is already bound to this transaction.");
 
@@ -88,7 +88,7 @@ public class TenantDatabaseScope {
             claim += ":" + actor;
         }
         jdbc.queryForObject("select set_config('hrms.tenant_binding', ?, true)", String.class, claim + ":" + sign(message));
-        if (!tenant.equals(jdbc.queryForObject("select hrms_rls.current_tenant()", UUID.class))) {
+        if (!tenant.equals(jdbc.queryForObject("select hrms_security.current_tenant()", UUID.class))) {
             throw new IllegalStateException("The database rejected the tenant transaction binding.");
         }
     }

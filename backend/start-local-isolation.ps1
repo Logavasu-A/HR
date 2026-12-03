@@ -23,8 +23,8 @@ try {
     # Local properties can override the profile's datasource URL.
     $profile = Get-Content -LiteralPath './src/resources/application-local-isolation.yml' -Raw
     $url = [regex]::Match($profile, '(?m)^\s+url:[ \t]*(\S+)').Groups[1].Value
-    if ($url -notmatch '^jdbc:postgresql://(?:localhost|127\.0\.0\.1):5432/hrms_isolation_20261119$') {
-        throw 'The local-isolation profile must target the verified local restore.'
+    if ($url -notmatch '^jdbc:postgresql://(?:localhost|127\.0\.0\.1):5432/hrms\?currentSchema=hrms_core$') {
+        throw 'The local-isolation profile must target the hrms database.'
     }
     $previousSettings['SPRING_DATASOURCE_URL'] = $env:SPRING_DATASOURCE_URL
     $env:SPRING_DATASOURCE_URL = $url

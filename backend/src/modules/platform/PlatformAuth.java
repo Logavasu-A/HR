@@ -103,7 +103,7 @@ public class PlatformAuth implements ApplicationRunner {
             return null;
         }
         if (rbac && !Boolean.TRUE.equals(jdbc.queryForObject(
-                "select exists (select 1 from hrms_rls.platform_role where user_id = ?)", Boolean.class, account.id()))) return null;
+                "select exists (select 1 from hrms_security.platform_roles where user_id = ?)", Boolean.class, account.id()))) return null;
         jdbc.update("update platform_users set failures = 0, locked_until = null where id = ?", account.id());
         jdbc.update("delete from platform_sessions where expires_at <= current_timestamp");
         UUID id = UUID.randomUUID();
@@ -111,7 +111,7 @@ public class PlatformAuth implements ApplicationRunner {
         jdbc.update("insert into platform_sessions (id, user_id, expires_at) values (?, ?, ?)",
                 id, account.id(), OffsetDateTime.ofInstant(expires, ZoneOffset.UTC));
         String action = !rbac || Boolean.TRUE.equals(jdbc.queryForObject("""
-                select exists (select 1 from hrms_rls.platform_role where user_id = ? and role = 'GLOBAL_SUPER_ADMIN')
+                select exists (select 1 from hrms_security.platform_roles where user_id = ? and role = 'GLOBAL_SUPER_ADMIN')
                 """, Boolean.class, account.id())) ? "OWNER_LOGIN" : "PLATFORM_LOGIN";
         jdbc.update("insert into platform_audit_event (actor, action) values (?, ?)", account.username(), action);
         return Jwts.builder().issuer(ISSUER).audience().add(AUDIENCE).and()
@@ -128,7 +128,7 @@ public class PlatformAuth implements ApplicationRunner {
             UUID userId = UUID.fromString(claims.getSubject());
             UUID sessionId = UUID.fromString(claims.getId());
             String role = rbac ? "r.role" : "'GLOBAL_SUPER_ADMIN'";
-            String join = rbac ? " join hrms_rls.platform_role r on r.user_id = u.id " : " ";
+            String join = rbac ? " join hrms_security.platform_roles r on r.user_id = u.id " : " ";
             return jdbc.query("select u.username, " + role + " from platform_sessions s join platform_users u on s.user_id = u.id"
                     + join + """
                     where s.id = ? and u.id = ? and u.active and s.expires_at > current_timestamp

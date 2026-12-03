@@ -1,7 +1,7 @@
 # Enterprise Multi-Tenant Human Resource Management System (HRMS)
 
 > A full-stack, enterprise-grade **Multi-Tenant HRMS & Platform Control Plane** built with **Java 21**, **Spring Boot 3.5.6**, **PostgreSQL 18.7**, and **Vue 3.5 (Vite 6)**.  
-> Features dual-token zero-lockout authentication, PostgreSQL Row-Level Security (RLS), a global Control Tower, and end-to-end employee lifecycle automation.
+> Includes separate platform and company authentication, PostgreSQL Row-Level Security (RLS), a global Control Tower, and employee lifecycle workflows.
 
 ---
 
@@ -52,7 +52,7 @@ flowchart TD
     end
 
     subgraph Database["4. DATABASE TIER (PostgreSQL 18.7)"]
-        Postgres[("PostgreSQL Database<br>(Public Schema + hrms_rls Policies)")]
+        Postgres[("PostgreSQL Database<br>(hrms_core and hrms_security)")]
         Repository <-->|SQL Queries & Result Sets| Postgres
     end
 ```
@@ -65,13 +65,13 @@ flowchart TD
 4. **Service Layer (`@Service`):** Contains business logic (e.g., payroll calculations, leave balance deductions, tax rules) wrapped in transactional boundaries (`@Transactional`).
 5. **Repository Layer (`@Repository`):** Uses Spring Data JPA to generate type-safe SQL queries without hand-written SQL strings.
 6. **Model / Entity Layer (`@Entity`):** Represents database tables as annotated Java classes (`@Table`, `@Id`, `@ManyToOne`).
-7. **Database (PostgreSQL 18.7):** Persists records across 39 relational tables and enforces Row-Level Security (RLS) constraints.
+7. **Database (PostgreSQL 18):** Stores platform and company records in a single database and enforces tenant isolation through row-level security policies.
 
 ---
 
 ## 3. Super Admin Authentication & Capabilities
 
-### A. Dual-Token Login Flow (`/platform/login`)
+### A. Platform Login Flow (`/platform/login`)
 
 ```mermaid
 sequenceDiagram
@@ -80,20 +80,16 @@ sequenceDiagram
     participant Browser as OwnerLogin.vue
     participant PlatAPI as PlatformAuthController
     participant PAuth as PlatformAuth
-    participant CompAPI as AuthController / CompanySessions
-    participant DB as PostgreSQL (public & hrms_rls)
+    participant DB as PostgreSQL (hrms_core & hrms_security)
 
-    Admin->>Browser: Enters "admin" & "8283"
+    Admin->>Browser: Enters platform credentials
     Browser->>Browser: Checks Caps Lock, validates inputs
     Browser->>PlatAPI: POST /api/platform/auth/login { username, password }
-    PlatAPI->>PAuth: login("admin", "8283")
-    PAuth->>DB: Check platform_users & auto-sync from app_user
-    PAuth-->>PlatAPI: Issues Platform JWT (Root Key, 20-min session)
-    PlatAPI->>CompAPI: findAccount("initial", "admin")
-    CompAPI-->>PlatAPI: Issues Company Workspace JWT (Tenant Key, 12-hr session)
-    PlatAPI-->>Browser: Returns { token, companyToken, user, role: "GLOBAL_SUPER_ADMIN" }
+    PlatAPI->>PAuth: Authenticate platform credentials
+    PAuth->>DB: Verify platform account and create a platform session
+    PAuth-->>PlatAPI: Issues a platform JWT
+    PlatAPI-->>Browser: Returns { token }
     Browser->>Browser: Stores sessionStorage("hrms_platform_token")
-    Browser->>Browser: Stores localStorage("hrms_token", "hrms_user")
     Browser->>PlatAPI: GET /api/platform/session
     PlatAPI-->>Browser: { role: "GLOBAL_SUPER_ADMIN", controlTower: true, adminView: true }
     Browser->>Admin: Redirects to Control Tower (/platform/control-tower)
@@ -120,24 +116,26 @@ sequenceDiagram
 | **Backend Language** | Java | **Java 21 (LTS)** |
 | **Framework** | Spring Boot | **v3.5.6** (Web, Security, Data JPA, Validation, Mail) |
 | **Database Engine** | PostgreSQL | **PostgreSQL 18.7** with Row-Level Security (RLS) |
-| **Database Migrations**| Flyway | **7 Migrations** (`V1__init.sql` through `V7__local_platform_auth.sql`) |
+| **Database Migrations** | Flyway | Versioned migrations in `backend/src/resources/db/migration/` (`V1`–`V9`) |
 | **Security & Auth** | JJWT & Spring Security | **Dual HMAC-SHA256 JWTs**, BCrypt password hashing |
 | **Frontend Framework** | Vue 3 | **v3.5.13** (Composition API, `<script setup>`) |
 | **Bundler & Tooling** | Vite | **v6.4.6** |
 | **Routing & Client** | Vue Router & Axios | **Vue Router 4.5**, Axios 1.7 |
 | **Charts & Styling** | Chart.js & Design System | **Chart.js 4.4**, Custom Obsidian & Alabaster Design System |
 
-### Codebase Scale
-* **123 Java Source Files** in `backend/src/` (configured with `<sourceDirectory>src</sourceDirectory>`).
-* **31 Vue Single-File Components** in `frontend/src/`.
-* **39 Relational Tables** in PostgreSQL.
-* **50+ Authenticated REST Endpoints**.
-
 ---
 
-## 5. Complete Database Schema Catalog (39 Tables)
+## 5. Database Structure
 
-The database schema is managed via 7 Flyway migrations (`V1__init.sql` through `V7__local_platform_auth.sql`):
+The local application uses one PostgreSQL database named `hrms`.
+
+| Schema | Purpose | Examples |
+| :--- | :--- | :--- |
+| `hrms_core` | Live company and platform data, sessions, and audit history | `company`, `company_user`, `employee`, `payroll_run`, `platform_workspace` |
+| `hrms_security` | Tenant isolation functions, platform roles, and finance controls | `platform_roles`, `finance_approval`, `finance_event` |
+| `hrms_archive` | Restricted historical records preserved during consolidation | `original_records` |
+
+The local isolation profile connects as `hrms_isolation_app` and validates the database schema at startup. It has Flyway disabled because it expects an already provisioned database with the RLS policies and restricted role in place. The SQL scripts in `backend/sql/` are one-time upgrades for existing local databases. A database that already has the current schema can start directly.
 
 ### Tenancy & Platform Core
 1. **`company`**: Organization registry (`id`, `name`, `code`, `status`, `timezone`, `currency`, `created_at`).
@@ -148,7 +146,7 @@ The database schema is managed via 7 Flyway migrations (`V1__init.sql` through `
 6. **`platform_audit_event`**: Platform security audit log (`id`, `actor`, `action`, `tenant_id`, `request_path`, `http_status`).
 
 ### Identity & Administration
-7. **`app_user`**: Company users (`id`, `tenant_id`, `username`, `email`, `password_hash`, `role_id`, `employee_id`, `active`).
+7. **`company_user`**: Company users (`id`, `tenant_id`, `username`, `email`, `password_hash`, `role_id`, `employee_id`, `active`).
 8. **`role`**: Authorization roles (`id`, `tenant_id`, `name`, `description`).
 9. **`role_permission`**: Permission tuples (`id`, `tenant_id`, `role_id`, `permission`).
 10. **`audit_log`**: Workspace transactional audit log (`id`, `tenant_id`, `actor`, `action`, `method`, `path`, `status`).
@@ -195,14 +193,16 @@ hr/
 ├── backend/
 │   ├── mvn.cmd                                # Windows Maven wrapper
 │   ├── pom.xml                                # Spring Boot dependencies & build config
-│   ├── application-local.properties           # Local DB credentials & JWT secret keys
+│   ├── start-local-isolation.ps1              # Start the local backend
+│   ├── application-local.properties           # Git-ignored local application settings
+│   ├── .local/.gitkeep                         # Tracks the local settings directory only
+│   ├── sql/                                    # One-time upgrades for existing local databases
 │   └── src/
 │       ├── app/
 │       │   └── HrmsApplication.java           # Spring Boot main launcher
 │       ├── modules/
 │       │   ├── admin/                         # Users, roles, permissions, company
 │       │   ├── attendance/                    # Attendance records, shifts, summary
-│       │   ├── audit/                         # Audit interceptors & logs
 │       │   ├── auth/                          # Workspace auth & company switcher
 │       │   ├── dashboard/                     # KPI analytics
 │       │   ├── employee/                      # Employees, org hierarchy, bank details
@@ -221,7 +221,7 @@ hr/
 │       │   └── tenancy/                       # TenantDatabaseScope, CompanyTenancy
 │       └── resources/
 │           ├── application.yml                # Default Spring configuration
-│           └── db/migration/                  # Flyway SQL migrations (V1 to V7)
+│           └── db/migration/                  # Flyway SQL migrations (V1 to V9)
 │
 └── frontend/
     ├── package.json                           # Dependencies (Vue 3, Vite, Axios, Chart.js)
@@ -243,15 +243,16 @@ hr/
 
 ### Prerequisites
 * **Java:** JDK 21 (Eclipse Temurin, OpenJDK, or GraalVM)
-* **Node.js:** v20.x or v22.x with npm 10+
-* **Database:** PostgreSQL 18 running on port `5432` with the local restore `hrms_isolation_20261119`
+* **Maven:** 3.9 or later
+* **Node.js:** Node.js 20 or later with npm 10 or later
+* **Database:** PostgreSQL 18 running on port `5432` with the local master database `hrms`
 
 ### Credentials Reference
 
 | Portal | URL | Inputs | Access Level |
 | :--- | :--- | :--- | :--- |
-| **Super Admin Platform Console** | `http://localhost:5173/platform/login` | **Username:** `admin`<br>**Password:** `8283` | Root Platform, Control Tower, Cross-Company Workspace access. |
-| **Standard Company Workspace** | `http://localhost:5173/login` | **Company Code:** `initial`<br>**Username:** `admin`<br>**Password:** `8283` | Primary Company Workspace (Employees, Attendance, Payroll, Leave, etc.). |
+| **Super Admin Platform Console** | `http://localhost:5173/platform/login` | Username `logavasu` and its configured application password | Root Platform, Control Tower, Cross-Company Workspace access. |
+| **Standard Company Workspace** | `http://localhost:5173/login` | Company code and an active company account’s username or email and password | Primary Company Workspace (Employees, Attendance, Payroll, Leave, etc.). |
 
 ### Step-by-Step Execution
 
@@ -259,16 +260,19 @@ hr/
 In a terminal, navigate to `backend` and run:
 
 ```powershell
-cd d:\myv1\hr\backend
 .\start-local-isolation.ps1
 ```
-The launcher reads the local database password and RLS key from environment variables or the existing `backend/.local` secret files. It starts Spring Boot on `http://127.0.0.1:8081`, Vite’s default API proxy target.
+The launcher reads `HRMS_ISOLATION_RUNTIME_PASSWORD` and `HRMS_ISOLATION_RLS_KEY` from environment variables or from `backend/.local/local-isolation-runtime.secret` and `backend/.local/local-isolation-rls.secret`.
+
+Set `JWT_SECRET`, `app.platform.jwt-secret`, and `app.platform.public-origin` in `backend/application-local.properties`. Use separate JWT signing keys and an HTTPS origin for platform links. Git ignores the local settings file, secrets, and database backups.
+
+Spring Boot listens on `http://127.0.0.1:8081`. Vite forwards `/api` requests to that port.
 
 #### 2. Start the Frontend
 In a second terminal, navigate to `frontend` and run:
 
 ```powershell
-cd d:\myv1\hr\frontend
+npm ci
 npm run dev
 ```
 *Frontend runs on: `http://localhost:5173`*
@@ -277,14 +281,12 @@ npm run dev
 
 ## 8. Build Verification
 
-Both the frontend and backend have been built and verified with zero errors:
+Run these commands from the repository root after installing dependencies.
 
 ```powershell
 # Verify frontend production build
 npm --prefix frontend run build
-# Result: 186 modules transformed, built in 4.25s (0 errors)
 
 # Verify backend compilation
 .\backend\mvn.cmd -f backend\pom.xml compile
-# Result: BUILD SUCCESS in 3.44s (0 errors)
 ```

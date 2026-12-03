@@ -16,7 +16,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 @Entity
-@Table(name = "app_user")
+@Table(name = "company_user")
 @Getter
 @Setter
 public class AppUser extends BaseEntity {
