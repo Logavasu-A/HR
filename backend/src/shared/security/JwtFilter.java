@@ -31,15 +31,17 @@ public class JwtFilter extends OncePerRequestFilter {
     private final TenantDatabaseScope tenantScope;
     private final AuditInterceptor audit;
     private final AuditCapture capture;
+    private final CompanyAccess access;
 
     public JwtFilter(JwtService jwt, UserRepo users, CompanySessions sessions, TenantDatabaseScope tenantScope,
-                     AuditInterceptor audit, AuditCapture capture) {
+                     AuditInterceptor audit, AuditCapture capture, CompanyAccess access) {
         this.jwt = jwt;
         this.users = users;
         this.sessions = sessions;
         this.tenantScope = tenantScope;
         this.audit = audit;
         this.capture = capture;
+        this.access = access;
     }
 
     @Override
@@ -115,7 +117,7 @@ public class JwtFilter extends OncePerRequestFilter {
     }
 
     private void signIn(AppUser u, JwtService.CompanyToken token) {
-        Set<String> perms = Set.copyOf(u.getRole().getPermissions());
+        Set<String> perms = access.effective(token.tenantId(), u.getId(), u.getRole().getPermissions());
         var scope = CompanyRecordScope.of(perms);
         if (scope == CompanyRecordScope.DENY || (!tenantScope.abacEnabled() && scope != CompanyRecordScope.COMPANY)) return;
         AuthUser principal = new AuthUser(

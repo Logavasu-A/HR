@@ -52,7 +52,7 @@ public class ExpenseService {
     @Transactional
     public ExpenseClaim decide(Long id, ApprovalStatus newStatus, String remarks) {
         ExpenseClaim claim = claims.findById(id).orElseThrow(() -> ApiException.notFound("Expense claim not found"));
-        CurrentUser.rejectScopedSelfApproval(claim.getEmployee().getId());
+        CurrentUser.rejectScopedOrDelegatedSelfApproval(claim.getEmployee().getId(), decisionPermission(newStatus));
         ApprovalStatus required = newStatus == ApprovalStatus.PAID ? ApprovalStatus.APPROVED : ApprovalStatus.PENDING;
         if (claim.getStatus() != required) {
             throw ApiException.badRequest("This claim is " + claim.getStatus().name().toLowerCase()
@@ -69,6 +69,14 @@ public class ExpenseService {
                 "Your expense claim of " + claim.getTotalAmount().toPlainString() + " dated " + claim.getClaimDate()
                         + " is now " + newStatus.name().toLowerCase() + ".");
         return claim;
+    }
+
+    public static String decisionPermission(ApprovalStatus status) {
+        return switch (status) {
+            case REJECTED -> "expense:reject";
+            case PAID -> "expense:pay";
+            default -> "expense:approve";
+        };
     }
 
     public static void fillTotal(ExpenseClaim claim) {

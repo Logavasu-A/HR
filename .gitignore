@@ -10,12 +10,17 @@
 /backend/application-local.properties
 /backend/application-local.properties.*
 !/backend/application-local.properties.example
+/backend/src/resources/application-local.properties
 /backend/.local/*
 !/backend/.local/.gitkeep
 .env
 .env.*
 !.env.example
 !.env.template
+.envrc
+!.envrc.example
+.pgpass
+pgpass.conf
 *.secret
 *.secret.*
 !*.secret.example
@@ -29,8 +34,10 @@
 # Local database exports
 *.dump
 *.dump.gz
+*.dump.zst
 *.pgdump
 *.backup
+*.backup.gz
 *.sql.bak
 *.sql.gz
 *.sql.zst

@@ -27,6 +27,7 @@ import shared.security.JwtService;
 import shared.security.CurrentUser;
 import shared.security.CompanySessions;
 import shared.security.CompanyRecordScope;
+import shared.security.CompanyAccess;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.persistence.EntityManagerFactory;
@@ -48,6 +49,7 @@ public class AuthController {
     private final TenantDatabaseScope tenantScope;
     private final AuditLogRepo audit;
     private final JdbcTemplate jdbc;
+    private final CompanyAccess access;
 
     @PostMapping("/login")
     public Map<String, Object> login(@RequestBody LoginRequest req, HttpServletRequest http) {
@@ -59,7 +61,10 @@ public class AuthController {
         if (tenantScope.enabled()) {
             Map<String, Object> result = tenantScope.transaction(account.tenantId(), status -> {
                 Map<String, Object> user = verify(users.findById(account.userId()).orElse(null), req, http, audit::save);
-                if (user != null) enrichCompany(user, account.tenantId());
+                if (user != null) {
+                    applyAccess(user, account);
+                    enrichCompany(user, account.tenantId());
+                }
                 return user == null ? null : Map.of("token", jwt.create(account), "user", user);
             });
             if (result == null) throw invalidLogin();
@@ -97,6 +102,14 @@ public class AuthController {
         } catch (Exception ignored) {}
     }
 
+    private void applyAccess(Map<String, Object> info, CompanySessions.Account account) {
+        var user = users.findById(account.userId()).orElseThrow(this::invalidLogin);
+        var permissions = access.effective(account.tenantId(), account.userId(), user.getRole().getPermissions());
+        info.put("permissions", CompanyRecordScope.of(permissions).displayPermissions(permissions));
+        info.put("accessManagement", access.enabled());
+        info.put("workflows", access.workflowsEnabled());
+    }
+
     private Map<String, Object> verify(AppUser user, LoginRequest request, HttpServletRequest http,
                                        Consumer<AuditLog> writeAudit) {
         boolean ok = user != null && user.isActive() && request.password() != null
@@ -121,6 +134,10 @@ public class AuthController {
         AppUser u = users.findById(CurrentUser.get().id())
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Not signed in"));
         Map<String, Object> info = userInfo(u);
+        var permissions = CurrentUser.get().permissions();
+        info.put("permissions", CompanyRecordScope.of(permissions).displayPermissions(permissions));
+        info.put("accessManagement", access.enabled());
+        info.put("workflows", access.workflowsEnabled());
         enrichCompany(info, CurrentUser.tenantId());
         return info;
     }

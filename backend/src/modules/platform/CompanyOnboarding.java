@@ -87,14 +87,16 @@ public class CompanyOnboarding {
     }
 
     @Transactional
-    public Invitation resend(UUID companyId, String actor) {
+    public Invitation resend(UUID companyId, String recipient, String actor, boolean manual) {
         if (!"PENDING".equals(lockCompany(companyId))) throw ApiException.badRequest("Company is not pending");
         tenantScope.bind(companyId);
-        String email = jdbc.query("""
+        String email = recipient == null ? jdbc.query("""
                 select email from company_admin_invitation where tenant_id = ? order by created_at desc limit 1
                 """, (rs, row) -> rs.getString(1), companyId).stream().findFirst()
-                .orElseThrow(() -> ApiException.notFound("Invitation not found"));
-        return invite(companyId, email, actor);
+                .orElseThrow(() -> ApiException.notFound("Invitation not found")) : recipient.strip();
+        Invitation invitation = invite(companyId, email, actor);
+        if (manual) audit(actor, companyId, "ISSUE_LOCAL_ADMIN_INVITATION");
+        return invitation;
     }
 
     private Invitation invite(UUID companyId, String email, String actor) {
@@ -184,7 +186,7 @@ public class CompanyOnboarding {
     public Map<String, Object> details(UUID id) {
         tenantScope.bind(id);
         return jdbc.queryForList("""
-                select c.*, i.email as admin_email, i.delivery_status,
+                select c.*, i.email as admin_email, i.delivery_status, i.expires_at as invitation_expires_at,
                        case when i.accepted_at is not null then 'ACCEPTED'
                             when i.revoked_at is not null then 'REVOKED'
                             when i.expires_at <= current_timestamp then 'EXPIRED'

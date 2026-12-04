@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
 public class PermissionManager implements AuthorizationManager<RequestAuthorizationContext> {
 
     private static final Set<String> OPEN_MODULES = Set.of("auth", "me", "notifications", "sensitive");
-    private static final Set<String> APPROVE_VERBS = Set.of("approve", "reject", "submit", "pay");
+    private static final Set<String> RECORD_ACTIONS = Set.of("approve", "reject", "submit", "pay", "cancel", "hire");
 
     @Override
     public AuthorizationDecision check(Supplier<Authentication> authentication, RequestAuthorizationContext context) {
@@ -45,18 +45,25 @@ public class PermissionManager implements AuthorizationManager<RequestAuthorizat
         String module = seg[2];
         String method = context.getRequest().getMethod();
         String action;
-        if ("GET".equals(method)) {
+        String last = seg[seg.length - 1];
+        if ("GET".equals(method) || "HEAD".equals(method)) {
             action = "read";
-        } else if (APPROVE_VERBS.contains(seg[seg.length - 1])) {
-            action = "approve";
+        } else if ("POST".equals(method) && RECORD_ACTIONS.contains(last)) {
+            action = last;
         } else {
-            action = "write";
+            action = switch (method) {
+                case "POST" -> "create";
+                case "PUT", "PATCH" -> "update";
+                case "DELETE" -> "delete";
+                default -> "write";
+            };
         }
         if (scope != CompanyRecordScope.COMPANY) {
-            if (context.getRequest().getServletPath().contains("/bank-details") ||
-                    ("approve".equals(action) && !"approve".equals(seg[seg.length - 1]) &&
-                     !"reject".equals(seg[seg.length - 1]))) return new AuthorizationDecision(false);
+            if (context.getRequest().getServletPath().contains("/bank-details")) return new AuthorizationDecision(false);
         }
+        if ("POST".equals(method) && context.getRequest().getServletPath().matches("/api/admin/users/[0-9]+/access(/role)?")) action = "update";
+        if ("admin".equals(module) && "POST".equals(method) && "decision".equals(last)) action = "read";
+        if ("POST".equals(method) && "/api/admin/access/roles".equals(context.getRequest().getServletPath())) action = "read";
         return new AuthorizationDecision(scope.allows(module, action) && user.can(module + ":" + action));
     }
 }

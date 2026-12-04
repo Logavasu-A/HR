@@ -19,15 +19,26 @@ spring:
         jdbc.batch_size: 50
   flyway:
     enabled: true
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${HRMS_MAIL_USER:logavasu02@gmail.com}
+    password: ${HRMS_SMTP_APP_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.starttls.required]": true
+      "[mail.smtp.ssl.checkserveridentity]": true
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
 
 app:
   jwt:
     secret: ${JWT_SECRET:}
     expiry-hours: 12
   mail:
-    # Set to true and fill the spring.mail.* values in application-local.properties to send emails.
-    enabled: false
-    from: hrms@localhost
+    enabled: ${HRMS_MAIL_ENABLED:false}
+    from: ${HRMS_MAIL_USER:logavasu02@gmail.com}
   platform:
     enabled: true
     control-tower:

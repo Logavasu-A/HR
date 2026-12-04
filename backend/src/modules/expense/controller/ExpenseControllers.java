@@ -127,7 +127,7 @@ public class ExpenseControllers {
 
         private EmployeeAdvance setStatus(Long id, ApprovalStatus status) {
             EmployeeAdvance advance = load(id);
-            CurrentUser.rejectScopedSelfApproval(advance.getEmployee().getId());
+            CurrentUser.rejectScopedOrDelegatedSelfApproval(advance.getEmployee().getId(), ExpenseService.decisionPermission(status));
             ApprovalStatus required = status == ApprovalStatus.PAID ? ApprovalStatus.APPROVED : ApprovalStatus.PENDING;
             if (advance.getStatus() != required) {
                 throw ApiException.badRequest("Advance status must be " + required.name().toLowerCase(java.util.Locale.ROOT));

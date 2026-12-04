@@ -64,7 +64,7 @@ const itemIcons = {
 const sectionIcons = {
   Overview: 'dashboard', 'My space': 'home', 'Core HR': 'people', Leave: 'calendar',
   Attendance: 'clock', Payroll: 'payroll', Recruitment: 'hiring', Expenses: 'expense',
-  Performance: 'goal', Administration: 'shield',
+  Performance: 'goal', Workflows: 'audit', Administration: 'shield',
 }
 const groupLabels = {
   Leave: 'Leave management', Attendance: 'Attendance', Recruitment: 'Hiring',

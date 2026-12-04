@@ -4,6 +4,7 @@ import java.net.URI;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Currency;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -17,6 +18,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -44,10 +47,14 @@ public class PlatformCompanies {
     private final ObjectProvider<JavaMailSender> mail;
     private final String mailFrom;
     private final String origin;
+    private final URI localOrigin;
+    private final boolean mailEnabled;
 
     public PlatformCompanies(CompanyOnboarding onboarding, JdbcTemplate jdbc, ObjectProvider<JavaMailSender> mail,
                              @Value("${app.mail.from}") String mailFrom,
-                             @Value("${app.platform.public-origin}") URI publicOrigin) {
+                             @Value("${app.platform.public-origin}") URI publicOrigin,
+                             @Value("${app.platform.local-invite-origin:}") String localInviteOrigin,
+                             @Value("${app.mail.enabled:false}") boolean mailEnabled) {
         if (!"https".equals(publicOrigin.getScheme()) || publicOrigin.getHost() == null
                 || publicOrigin.getUserInfo() != null || publicOrigin.getQuery() != null || publicOrigin.getFragment() != null
                 || (!publicOrigin.getPath().isEmpty() && !"/".equals(publicOrigin.getPath()))) {
@@ -58,10 +65,19 @@ public class PlatformCompanies {
         this.mail = mail;
         this.mailFrom = mailFrom;
         this.origin = publicOrigin.resolve("/").toString();
+        this.mailEnabled = mailEnabled;
+        this.localOrigin = localInviteOrigin.isBlank() ? null : URI.create(localInviteOrigin);
+        if (localOrigin != null && (!"http".equals(localOrigin.getScheme()) || localOrigin.getHost() == null
+                || !List.of("localhost", "127.0.0.1").contains(localOrigin.getHost())
+                || localOrigin.getUserInfo() != null || localOrigin.getQuery() != null || localOrigin.getFragment() != null
+                || (!localOrigin.getPath().isEmpty() && !"/".equals(localOrigin.getPath())))) {
+            throw new IllegalArgumentException("Local invitation origin must use a loopback HTTP address.");
+        }
     }
 
     public record CreateCompany(@Valid @NotNull CompanyOnboarding.CompanyDetails company,
                                 @NotBlank @Email @Size(max = 80) String adminEmail) {}
+    public record InvitationRecipient(@NotBlank @Email @Size(max = 80) String adminEmail) {}
 
     @GetMapping("/dashboard")
     public Map<String, Object> dashboard(@AuthenticationPrincipal PlatformAuth.Owner owner) {
@@ -131,8 +147,11 @@ public class PlatformCompanies {
     }
 
     @GetMapping("/companies/{id}")
-    public Map<String, Object> company(@PathVariable UUID id) {
-        return onboarding.details(id);
+    public Map<String, Object> company(@PathVariable UUID id, @AuthenticationPrincipal PlatformAuth.Owner owner) {
+        var result = new LinkedHashMap<>(onboarding.details(id));
+        result.put("mail_enabled", mailEnabled);
+        result.put("local_invitation_available", localOrigin != null && owner.role() == PlatformRole.GLOBAL_SUPER_ADMIN);
+        return result;
     }
 
     @GetMapping("/companies/form-options")
@@ -164,8 +183,21 @@ public class PlatformCompanies {
     }
 
     @PostMapping("/companies/{id}/invitation/resend")
-    public Map<String, Boolean> resend(@PathVariable UUID id, @AuthenticationPrincipal PlatformAuth.Owner owner) {
-        return Map.of("delivered", deliver(onboarding.resend(id, fresh(owner))));
+    public Map<String, Boolean> resend(@PathVariable UUID id, @Valid @RequestBody(required = false) InvitationRecipient recipient,
+                                      @AuthenticationPrincipal PlatformAuth.Owner owner) {
+        return Map.of("delivered", deliver(onboarding.resend(id, recipient == null ? null : recipient.adminEmail(), fresh(owner), false)));
+    }
+
+    @PostMapping("/companies/{id}/invitation/local")
+    public ResponseEntity<Map<String, String>> localInvitation(@PathVariable UUID id,
+            @Valid @RequestBody(required = false) InvitationRecipient recipient,
+            @AuthenticationPrincipal PlatformAuth.Owner owner) {
+        if (localOrigin == null || owner.role() != PlatformRole.GLOBAL_SUPER_ADMIN) {
+            throw ApiException.forbidden("Local invitation recovery is unavailable.");
+        }
+        var invitation = onboarding.resend(id, recipient == null ? null : recipient.adminEmail(), fresh(owner), true);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(Map.of("link", localOrigin.resolve("/accept-admin-invite#" + invitation.secret()).toString()));
     }
 
     @PostMapping("/companies/{id}/invitation/revoke")
@@ -184,7 +216,7 @@ public class PlatformCompanies {
         boolean sent = false;
         try {
             JavaMailSender sender = mail.getIfAvailable();
-            if (sender != null) {
+            if (mailEnabled && sender != null) {
                 var message = new SimpleMailMessage();
                 message.setFrom(mailFrom);
                 message.setTo(invitation.recipient());

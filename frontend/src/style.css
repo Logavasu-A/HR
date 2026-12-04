@@ -256,6 +256,14 @@ a { color: var(--primary); }
 
 .spacer { flex: 1; }
 .page-head { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; flex-wrap: wrap; }
+.workflow-panel { padding: clamp(14px, 2vw, 24px); margin-block-end: 16px; }
+.workflow-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-block: 10px; }
+.workflow-fields label, .workflow-note { display: grid; gap: 4px; font-size: .875rem; }
+.workflow-fields label:has(input[type='checkbox']) { display: flex; align-items: center; gap: 8px; }
+.workflow-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-block: 10px; border-top: 1px solid var(--border); }
+.workflow-row small { display: block; color: var(--muted); }
+.workflow-note { margin-top: 6px; }
+.workflow-error { color: var(--danger); }
 :is(.page-head > h1, .crud-title-wrap > h1, .platform-page-copy > h1)::after {
   content: '';
   display: block;

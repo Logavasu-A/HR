@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { pretty } from '@/shared/utils'
 import PlatformState from './PlatformState.vue'
@@ -248,14 +248,25 @@ function save() {
   })
 }
 
+const invitationRecipient = ref('')
+const localInvitationLink = ref('')
+watch(() => selection.value?.id, () => {
+  invitationRecipient.value = ''
+  localInvitationLink.value = ''
+})
+
 function change(action) {
   const id = selection.value.id
   return run(async () => {
-    const result = await platform('/companies/' + id + '/' + action, 'POST')
+    const recipient = invitationRecipient.value.trim()
+    const body = recipient && ['invitation/resend', 'invitation/local'].includes(action) ? { adminEmail: recipient } : undefined
+    const result = await platform('/companies/' + id + '/' + action, 'POST', body)
     await select(id)
     await refresh()
+    localInvitationLink.value = result?.link || ''
     noticeKind.value = result?.delivered === false ? 'warn' : 'ok'
-    notice.value = result ? (result.delivered ? 'Invitation sent.' : 'Invitation email could not be delivered.') : 'Company updated.'
+    notice.value = result?.link ? 'Local invitation created.' : result
+      ? (result.delivered ? 'Invitation sent.' : 'Invitation email could not be delivered.') : 'Company updated.'
   })
 }
 
@@ -356,15 +367,24 @@ onMounted(start)
               <div class="detail-item"><dt>First admin</dt><dd>{{ selection.admin_email }}</dd></div>
               <div class="detail-item"><dt>Invitation status</dt><dd>{{ pretty(selection.invitation_status) }}</dd></div>
               <div class="detail-item"><dt>Email delivery</dt><dd>{{ pretty(selection.delivery_status) }}</dd></div>
+              <div v-if="selection.invitation_expires_at" class="detail-item"><dt>Invite expires</dt>
+                <dd>{{ new Date(selection.invitation_expires_at).toLocaleString() }}</dd>
+              </div>
             </template>
           </dl>
+          <div v-if="selection.status === 'PENDING'" class="invite-recovery">
+            <p v-if="!selection.mail_enabled">Email is disabled. A Super Admin can generate a one-time local invitation.</p>
+            <label>Replacement admin email (optional)<input v-model="invitationRecipient" type="email" placeholder="Keep current recipient" /></label>
+            <a v-if="localInvitationLink" class="btn" :href="localInvitationLink" target="_blank" rel="noopener noreferrer">Open one-time invitation</a>
+          </div>
         </div>
         <template #footer>
           <div class="company-modal-footer">
             <div class="company-modal-footer-left">
               <button v-if="selection.status === 'ACTIVE'" class="btn danger" type="button" :disabled="busy" @click="change('suspend')">Suspend company</button>
               <button v-if="selection.status === 'SUSPENDED'" class="btn" type="button" :disabled="busy" @click="change('reactivate')">Reactivate company</button>
-              <button v-if="selection.status === 'PENDING'" class="btn" type="button" :disabled="busy" @click="change('invitation/resend')">Resend invitation</button>
+              <button v-if="selection.status === 'PENDING' && selection.mail_enabled" class="btn" type="button" :disabled="busy" @click="change('invitation/resend')">Send invitation</button>
+              <button v-if="selection.status === 'PENDING' && selection.local_invitation_available" class="btn" type="button" :disabled="busy" @click="change('invitation/local')">Create local invitation</button>
               <button v-if="selection.invitation_status === 'PENDING'" class="btn" type="button" :disabled="busy" @click="change('invitation/revoke')">Revoke invitation</button>
             </div>
             <div class="company-modal-footer-right">
@@ -414,7 +434,7 @@ onMounted(start)
               </thead>
               <tbody role="rowgroup">
                 <tr v-for="company in results.content" :key="company.id" role="row">
-                  <td data-label="Company" role="cell">
+                  <td class="company-col" data-label="Company" role="cell">
                     <div class="company-identity">
                       <span class="company-avatar" aria-hidden="true">{{ quickCode(company.name) }}</span>
                       <div class="company-identity-text">
@@ -533,6 +553,9 @@ onMounted(start)
 }
 .owner-actions, .owner-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .owner-actions a { text-decoration: none; }
+.invite-recovery { display: grid; gap: 8px; margin-top: 14px; }
+.invite-recovery label { display: grid; gap: 5px; }
+.invite-recovery a { justify-self: start; }
 .owner-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
 .owner-metric {
   min-width: 0;
@@ -567,7 +590,7 @@ onMounted(start)
 .owner-filters input.search { flex: 1 1 200px; min-width: 0; }
 .owner-filters select { width: auto; min-width: 140px; max-width: 100%; }
 .owner-table-wrap { border: 1px solid var(--line); border-radius: var(--radius-sm); overflow-x: auto; }
-.company-col { min-width: 240px; }
+.company-directory-table th.company-col { min-width: 240px; }
 .owner-currency { width: 7rem; }
 .owner-timezone { width: 10rem; }
 .owner-status { width: 8.5rem; }
@@ -578,12 +601,13 @@ onMounted(start)
   text-align: center !important;
   vertical-align: middle !important;
 }
+.company-directory-table :is(th, td).company-col { text-align: start !important; }
 .company-directory-table th,
 .activity-table th { white-space: nowrap !important; }
 .company-directory-table th.actions-col,
 .company-directory-table td.actions { position: static !important; text-align: center !important; width: 16rem; }
 .company-row-actions { display: flex; flex-wrap: nowrap; justify-content: center; gap: 8px; min-width: 0; }
-.company-identity { display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; }
+.company-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .company-avatar {
   display: grid;
   place-items: center;
@@ -621,8 +645,6 @@ onMounted(start)
 }
 .company-tz { font-size: 13px; }
 .company-row-actions .btn { max-inline-size: 100%; white-space: nowrap; }
-.company-directory-table th,
-.activity-table th { white-space: nowrap !important; }
 .owner-directory td:first-child a { text-decoration: none; color: var(--primary); }
 .owner-directory td:first-child a:hover { text-decoration: underline; }
 .owner-pagination { justify-content: flex-end; padding: 14px var(--table-cell-inline-padding) 4px; border-top: 1px solid var(--line); }
@@ -730,7 +752,7 @@ onMounted(start)
 .activity-pagination { margin-top: 4px; }
 .badge.suspended { background: var(--bad-bg); color: var(--bad-text); }
 @media (width < 768px) {
-  .company-row-actions { flex-wrap: wrap; gap: var(--space-8); }
+  .company-row-actions { flex-wrap: wrap; justify-content: flex-start; gap: var(--space-8); }
   .owner-directory { --table-cell-inline-padding: var(--space-12); }
   .owner-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .owner-metric, .owner-directory, .owner-activity { padding: var(--space-12); }

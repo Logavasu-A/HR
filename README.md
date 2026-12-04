@@ -116,7 +116,7 @@ sequenceDiagram
 | **Backend Language** | Java | **Java 21 (LTS)** |
 | **Framework** | Spring Boot | **v3.5.6** (Web, Security, Data JPA, Validation, Mail) |
 | **Database Engine** | PostgreSQL | **PostgreSQL 18.7** with Row-Level Security (RLS) |
-| **Database Migrations** | Flyway | Versioned migrations in `backend/src/resources/db/migration/` (`V1`–`V9`) |
+| **Database Migrations** | Flyway | Versioned migrations in `backend/src/resources/db/migration/` (`V1`–`V13`) |
 | **Security & Auth** | JJWT & Spring Security | **Dual HMAC-SHA256 JWTs**, BCrypt password hashing |
 | **Frontend Framework** | Vue 3 | **v3.5.13** (Composition API, `<script setup>`) |
 | **Bundler & Tooling** | Vite | **v6.4.6** |
@@ -139,7 +139,36 @@ The local isolation profile connects as `hrms_isolation_app` and validates the d
 
 ### Local database maintenance
 
-Run the scripts in [backend/sql](backend/sql) with `psql` as a local database administrator when maintaining an existing `hrms` database. The schema rename and archive integrity scripts are one-time upgrades. The [indexing script](backend/sql/index-local-hrms-lookups.sql) adds missing foreign-key indexes and indexes for common sign-in, attendance, leave, payroll, notification, and audit queries. It is safe to rerun and refreshes PostgreSQL planner statistics. It runs separately from the versioned Flyway migrations.
+Run the scripts in [backend/sql](backend/sql) with `psql` as a local database administrator. Back up `hrms` before a one-time schema upgrade. For an existing consolidated local database, apply only the steps it still needs, in order.
+
+| Step | Script | What it applies |
+| :--- | :--- | :--- |
+| 1 | [Enable Access Management](backend/sql/enable-local-access-management.sql) | V10 access history, approvals, and branch scope policies. Run once. |
+| 2 | [Enable workflows](backend/sql/enable-local-workflows.sql) | V11 workflow tables and tenant policies. Run once. |
+| 3 | [Harden workflows](backend/sql/harden-local-workflows.sql) | V12 integrity constraints, approval inbox indexes, and column-level write permissions. Run once. |
+| 4 | [Index HRMS lookups](backend/sql/index-local-hrms-lookups.sql) | Supporting indexes for foreign keys and frequently used tenant queries. Safe to rerun. |
+| 5 | [Index workflow queries](backend/sql/index-local-workflow-queries.sql) | V13 advance, platform activity, and access-review indexes, plus the local financial session lookup index. Safe to rerun. |
+
+For example, run the latest indexing script from the repository root.
+
+```powershell
+psql -h 127.0.0.1 -U postgres -d hrms -v ON_ERROR_STOP=1 -f backend/sql/index-local-workflow-queries.sql
+```
+
+The two indexing scripts refresh planner statistics. They run separately from Flyway in the local isolation profile.
+
+### Company access management
+
+Open **Administration → Access management** from a company workspace. Role permissions are the default. A user-specific Deny takes priority, then Allow, then the role default. The backend resolves access for each authenticated request. Existing `:write` grants remain compatible with Create, Edit, and Delete. The role editor allows conversion to individual grants.
+
+The **User access** tab shows effective access and a workspace page preview. Overrides require a reason and can expire. Role scopes can limit supported records to a department, branch, direct reports, or the employee. Sensitive grants and sensitive role assignments enter **Access review**, where a different administrator must approve them. Reviewers need company administration access and the explicit `sensitive:approve` permission. A company without eligible reviewers needs reviewer provisioning through its database administrator before it can complete sensitive approvals. Company permissions do not grant platform roles.
+
+### Onboarding and company workflows
+
+- **Platform → Companies → Details** shows the first administrator invitation, delivery result, and expiry. A resend can replace the recipient. In the local profile a Super Admin can create a one-time invitation without sending email. Accepting the link creates the first Company Admin and activates the company.
+- **Workflows → Approval inbox** combines pending leave, expense claims, employee advances, and access reviews the signed-in user can act on. In-app reminders appear in Notifications. Company-wide approvers can delegate their direct leave or expense approval authority for up to 30 days within their tenant. Delegations exclude payment and sensitive-access approvals and cannot be used to decide the delegate’s own request.
+- **Workflows → Reports** provides attendance, employee leave balance, headcount, and payroll reports with CSV export. API permissions and row-level security still apply to the report rows. Payroll requires password re-verification.
+- **Workflows → Employee lifecycle** tracks documents, assets, access, and exit clearance as checklist tasks. Completing offboarding requires all tasks to be done and an authorized administrator. It marks the employee as Left, disables linked logins, and revokes their sessions.
 
 ### Tenancy & Platform Core
 1. **`company`**: Organization registry (`id`, `name`, `code`, `status`, `timezone`, `currency`, `created_at`).
@@ -225,7 +254,7 @@ hr/
 │       │   └── tenancy/                       # TenantDatabaseScope, CompanyTenancy
 │       └── resources/
 │           ├── application.yml                # Default Spring configuration
-│           └── db/migration/                  # Flyway SQL migrations (V1 to V9)
+│           └── db/migration/                  # Flyway SQL migrations (V1 to V13)
 │
 └── frontend/
     ├── package.json                           # Dependencies (Vue 3, Vite, Axios, Chart.js)
@@ -272,6 +301,10 @@ Set `JWT_SECRET`, `app.platform.jwt-secret`, and `app.platform.public-origin` in
 
 Spring Boot listens on `http://127.0.0.1:8081`. Vite forwards `/api` requests to that port.
 
+### Outgoing email
+
+The configured Gmail sender is `logavasu02@gmail.com`. To enable delivery, set `HRMS_MAIL_ENABLED=true` and set `HRMS_SMTP_APP_PASSWORD` to a Gmail App Password in the backend process environment or the ignored local properties file. Restart Spring Boot after changing the settings. Use the public HTTPS frontend origin for invitations sent to remote recipients. [Google App Password help](https://support.google.com/accounts/answer/185833)
+
 #### 2. Start the Frontend
 In a second terminal, navigate to `frontend` and run:
 
@@ -297,4 +330,10 @@ npm --prefix frontend run build
 
 # Verify backend compilation
 .\backend\mvn.cmd -f backend\pom.xml compile
+```
+
+The [local workflow integration check](backend/verify-local-workflows.ps1) runs in PowerShell 7 against a running loopback HRMS instance. Set `PGPASSWORD` and `HRMS_TEST_PLATFORM_PASSWORD` through the terminal environment. It creates disposable tenants, verifies scope and approval enforcement, exercises delegation, reminders, reports, offboarding, and one-time invitations, then removes the fixture data. It uses the local invitation link and sends no email.
+
+```powershell
+.\backend\verify-local-workflows.ps1 -BaseUrl http://127.0.0.1:5173
 ```

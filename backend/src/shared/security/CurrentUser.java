@@ -49,7 +49,7 @@ public final class CurrentUser {
         }
         var user = get();
         return CompanyRecordScope.of(user.permissions()) == CompanyRecordScope.COMPANY
-                && user.permissions().contains(permission);
+                && user.permissions().contains(permission) && !user.permissions().contains("!" + permission);
     }
 
     public static boolean isCompanyUser(Long id) {
@@ -62,11 +62,12 @@ public final class CurrentUser {
         return authentication != null && authentication.getPrincipal() instanceof OwnerWorkspacePrincipal;
     }
 
-    public static void rejectScopedSelfApproval(Long employeeId) {
+    public static void rejectScopedOrDelegatedSelfApproval(Long employeeId, String permission) {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof AuthUser user &&
-                CompanyRecordScope.of(user.permissions()) != CompanyRecordScope.COMPANY &&
-                employeeId.equals(user.employeeId())) {
+                employeeId.equals(user.employeeId()) &&
+                (CompanyRecordScope.of(user.permissions()) != CompanyRecordScope.COMPANY
+                        || !user.canDirectly(permission))) {
             throw ApiException.forbidden("You cannot approve or reject your own request.");
         }
     }

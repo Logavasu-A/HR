@@ -12,10 +12,12 @@ spring:
     enabled: false
   jpa:
     open-in-view: false
-  autoconfigure:
-    exclude: org.springframework.boot.autoconfigure.mail.MailSenderAutoConfiguration
 
 app:
+  workflows:
+    enabled: true
+  access-management:
+    enabled: true
   finance:
     controls: true
   cors:
@@ -28,6 +30,7 @@ app:
       enabled: true
       key: ${HRMS_ISOLATION_RLS_KEY}
   platform:
+    local-invite-origin: http://127.0.0.1:5173
     audit-center:
       enabled: true
     bootstrap-password-file: ""
@@ -37,5 +40,3 @@ app:
       enabled: true
     control-tower:
       enabled: true
-  mail:
-    enabled: false

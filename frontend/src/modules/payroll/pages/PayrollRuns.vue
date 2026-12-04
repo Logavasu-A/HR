@@ -123,10 +123,10 @@ const remove = (run) => guarded(async () => {
 
 function runMenuItems(row) {
   const items = [{ label: 'View slips', onClick: () => guarded(() => showSlips(row)) }]
-  if (row.status === 'DRAFT' && can('payroll:approve')) {
+  if (row.status === 'DRAFT' && can('payroll:submit')) {
     items.push({ label: 'Submit', onClick: () => submit(row) })
   }
-  if (row.status === 'DRAFT' && can('payroll:write')) {
+  if (row.status === 'DRAFT' && can('payroll:delete')) {
     items.push({ label: 'Delete', danger: true, onClick: () => remove(row) })
   }
   return items
@@ -140,7 +140,7 @@ onMounted(() => guarded(loadRuns))
     <div class="page-head"><h1>Payroll runs</h1></div>
     <div v-if="error" class="alert">{{ error }}</div>
 
-    <div v-if="can('payroll:write')" class="card pad toolbar">
+    <div v-if="can('payroll:create')" class="card pad toolbar">
       <div class="field">
         <label for="pr-month">Month</label>
         <select id="pr-month" v-model="month">

@@ -32,14 +32,20 @@ const saving = ref(false)
 const refOptions = reactive({})
 
 // ---- what this user may do on this screen ----
-const writeAllowed = computed(() => (props.config.perm ? can(`${props.config.perm}:write`) : false))
-const flag = (name) => (props.config[name] === undefined ? writeAllowed.value : props.config[name] && (props.config.perm ? writeAllowed.value : true))
-const canCreate = computed(() => flag('create'))
-const canEdit = computed(() => flag('edit'))
-const canRemove = computed(() => flag('remove'))
+const flag = (name, action) => props.config[name] !== false
+  && (props.config.perm ? can(`${props.config.perm}:${action}`) : props.config[name] === true)
+const canCreate = computed(() => flag('create', 'create'))
+const canEdit = computed(() => flag('edit', 'update'))
+const canRemove = computed(() => flag('remove', 'delete'))
+
+function actionAllowed(action, row) {
+  if (!action.perm) return true
+  const verb = action.path(row).split('/').at(-1)
+  return can(`${action.perm.split(':')[0]}:${verb}`)
+}
 
 const rowActions = (row) =>
-  (props.config.actions || []).filter((a) => (!a.perm || can(a.perm)) && (!a.show || a.show(row, workspace)))
+  (props.config.actions || []).filter((a) => (!a.show || a.show(row, workspace)) && actionAllowed(a, row))
 const hasActionColumn = computed(() => canEdit.value || canRemove.value || rows.value.some(row => rowActions(row).length))
 
 function menuItems(row) {

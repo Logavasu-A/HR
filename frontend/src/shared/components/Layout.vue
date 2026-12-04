@@ -82,8 +82,18 @@ const groups = computed(() => {
     if (r.path === '/attendance') items.push({ group: 'Attendance', title: 'Monthly summary', path: '/attendance-summary' })
   }
   if (can('payroll:read')) items.push({ group: 'Payroll', title: 'Payroll runs', path: '/payroll-runs' })
+  if (!owner && auth.user?.workflows) {
+    items.push({ group: 'Workflows', title: 'Approval inbox', path: '/approval-inbox' })
+    if (['core', 'leave', 'attendance', 'payroll'].some(module => can(module + ':read'))) {
+      items.push({ group: 'Workflows', title: 'Reports', path: '/reports' })
+    }
+    if (can('core:read')) items.push({ group: 'Workflows', title: 'Employee lifecycle', path: '/employee-lifecycle' })
+  }
+  if (!owner && auth.user?.accessManagement && can('admin:read')) {
+    items.push({ group: 'Administration', title: 'Access management', path: '/access-management' })
+  }
 
-  const order = ['Overview', 'Platform', 'My space', 'Core HR', 'Leave', 'Attendance', 'Payroll', 'Recruitment', 'Expenses', 'Performance', 'Administration']
+  const order = ['Overview', 'Platform', 'My space', 'Core HR', 'Leave', 'Attendance', 'Payroll', 'Recruitment', 'Expenses', 'Performance', 'Workflows', 'Administration']
   const map = new Map(order.map((g) => [g, []]))
   items.forEach((i) => map.get(i.group)?.push(i))
   return [...map.entries()].filter(([, list]) => list.length).map(([name, list]) => ({ name, list }))

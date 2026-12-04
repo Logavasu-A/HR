@@ -14,6 +14,13 @@ const ownerChildren = [...companyRoutes, ...featureRoutes.filter((route) => owne
 const routes = [
   { path: '/', redirect: () => companyHomePath() },
   ...featureRoutes,
+  { path: '/approval-inbox', component: () => import('@/modules/workflow/ApprovalInbox.vue'), meta: { workflows: true } },
+  { path: '/reports', component: () => import('@/modules/workflow/Reports.vue'), meta: { workflows: true } },
+  { path: '/employee-lifecycle', component: () => import('@/modules/workflow/EmployeeLifecycle.vue'), meta: { perm: 'core:read', workflows: true } },
+  {
+    path: '/access-management', component: () => import('@/modules/admin/AccessManagement.vue'),
+    meta: { perm: 'admin:read', accessManagement: true, title: 'Access management' },
+  },
   { path: '/platform/login', component: () => import('@/modules/platform/OwnerLogin.vue'), meta: { bare: true, open: true } },
   { path: '/platform', redirect: '/platform/control-tower' },
   { path: '/platform/control-tower', component: () => import('@/modules/platform/ControlTower.vue'), meta: { bare: true, open: true } },
@@ -38,26 +45,23 @@ const routes = [
 
 const router = createRouter({ history: createWebHistory(), routes })
 
-let refreshedToken = ''
-
 router.beforeEach(async (to) => {
   if (to.meta.open) return true
   if (!auth.token) return '/login'
 
-  // Once per page load, re-read the user so permission changes made by an admin take effect.
+  // Re-read effective access before entering a page because overrides can change or expire.
   const token = auth.token
-  if (refreshedToken !== token) {
-    try {
-      const { data } = await api.get('/auth/me')
-      if (auth.token !== token) return '/login'
-      setUser(data)
-      refreshedToken = token
-    } catch {
-      return '/login'
-    }
+  try {
+    const { data } = await api.get('/auth/me')
+    if (auth.token !== token) return '/login'
+    setUser(data)
+  } catch {
+    return '/login'
   }
 
   if (to.meta.perm && !can(to.meta.perm)) return companyHomePath()
+  if (to.meta.accessManagement && !auth.user?.accessManagement) return companyHomePath()
+  if (to.meta.workflows && !auth.user?.workflows) return companyHomePath()
   if (to.meta.self && !isEmployee()) return companyHomePath()
   return true
 })

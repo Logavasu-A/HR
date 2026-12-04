@@ -39,7 +39,7 @@ public class SecurityConfig {
                                            TenantDatabaseScope tenantScope, AuditInterceptor audit,
                                            ObjectProvider<OwnerWorkspaces> ownerWorkspaces, ObjectMapper json,
                                            ObjectProvider<FinanceControls> finance,
-                                           ObjectProvider<AuditCapture> capture) throws Exception {
+                                           ObjectProvider<AuditCapture> capture, CompanyAccess access) throws Exception {
         http
                 .csrf(c -> c.disable())
                 .cors(Customizer.withDefaults())
@@ -50,7 +50,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/**").access(permissionManager)
                         .anyRequest().permitAll())
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-                .addFilterBefore(new JwtFilter(jwt, users, sessions, tenantScope, audit, capture.getIfAvailable()),
+                .addFilterBefore(new JwtFilter(jwt, users, sessions, tenantScope, audit, capture.getIfAvailable(), access),
                         UsernamePasswordAuthenticationFilter.class);
         var controls = finance.getIfAvailable();
         ownerWorkspaces.ifAvailable(workspaces -> http.addFilterBefore(

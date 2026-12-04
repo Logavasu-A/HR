@@ -6,7 +6,7 @@ import modules.admin.repository.RoleRepo;
 import modules.admin.repository.UserRepo;
 import modules.employee.service.EmployeeBankService;
 
-import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,13 +21,11 @@ import shared.common.PageResponse;
 import modules.admin.repository.AuditLogRepo;
 import shared.security.CurrentUser;
 import shared.security.CompanyRecordScope;
+import shared.security.CompanyPermissions;
+import shared.security.CompanyAccess;
 import shared.tenancy.TenantDatabaseScope;
 
 public class AdminControllers {
-
-    /** Modules that can appear in a permission, used to build the role editor. */
-    public static final List<String> MODULES = List.of(
-            "core", "leave", "attendance", "payroll", "recruitment", "expense", "performance", "dashboard", "admin");
 
     @RestController
     @RequestMapping("/api/admin/users")
@@ -36,17 +34,21 @@ public class AdminControllers {
         private final PasswordEncoder encoder;
         private final RoleRepo roles;
         private final TenantDatabaseScope scope;
+        private final CompanyAccess access;
 
-        public Users(UserRepo repo, PasswordEncoder encoder, RoleRepo roles, TenantDatabaseScope scope) {
+        public Users(UserRepo repo, PasswordEncoder encoder, RoleRepo roles, TenantDatabaseScope scope,
+                     CompanyAccess access) {
             super(repo);
             this.encoder = encoder;
             this.roles = roles;
             this.scope = scope;
+            this.access = access;
         }
 
         @Override
         protected AppUser doCreate(AppUser body) {
             validateAssignedRole(body);
+            requireAssignmentReview(java.util.Set.of(), body);
             if (body.getPassword() == null || body.getPassword().length() < 8) {
                 throw ApiException.badRequest("Password must be at least 8 characters");
             }
@@ -56,8 +58,9 @@ public class AdminControllers {
 
         @Override
         protected AppUser doUpdate(AppUser existing, AppUser body) {
-            check(existing.getRole(), scope);
+            checkExistingAccess(existing);
             validateAssignedRole(body);
+            requireAssignmentReview(existing.getRole().getPermissions(), body);
             if (body.getPassword() != null && !body.getPassword().isBlank()) {
                 if (body.getPassword().length() < 8) {
                     throw ApiException.badRequest("Password must be at least 8 characters");
@@ -71,7 +74,7 @@ public class AdminControllers {
 
         @Override
         protected void doDelete(AppUser existing) {
-            check(existing.getRole(), scope);
+            checkExistingAccess(existing);
             if (CurrentUser.isCompanyUser(existing.getId())) {
                 throw ApiException.badRequest("You cannot delete your own login");
             }
@@ -85,21 +88,37 @@ public class AdminControllers {
             check(role, scope);
             user.setRole(role);
         }
+
+        private void checkExistingAccess(AppUser user) {
+            check(user.getRole(), scope);
+            var effective = access.effective(CurrentUser.tenantId(), user.getId(), user.getRole().getPermissions());
+            checkPermissions(effective.stream().filter(value -> !value.startsWith("!") && !value.startsWith("@"))
+                    .collect(java.util.stream.Collectors.toSet()), scope);
+        }
+
+        private void requireAssignmentReview(java.util.Set<String> previous, AppUser proposed) {
+            if (access.enabled() && CompanyPermissions.addsSensitiveAccess(previous, proposed.getRole().getPermissions())) {
+                throw ApiException.badRequest("Request sensitive role assignments in Access management.");
+            }
+        }
     }
 
     @RestController
     @RequestMapping("/api/admin/roles")
     public static class Roles extends CrudController<Role> {
         private final TenantDatabaseScope scope;
+        private final CompanyAccess access;
 
-        public Roles(RoleRepo repo, TenantDatabaseScope scope) {
+        public Roles(RoleRepo repo, TenantDatabaseScope scope, CompanyAccess access) {
             super(repo);
             this.scope = scope;
+            this.access = access;
         }
 
         @Override
         protected Role doCreate(Role role) {
             check(role, scope);
+            requireReview(java.util.Set.of(), role.getPermissions());
             return super.doCreate(role);
         }
 
@@ -107,6 +126,7 @@ public class AdminControllers {
         protected Role doUpdate(Role existing, Role update) {
             check(existing, scope);
             check(update, scope);
+            requireReview(existing.getPermissions(), update.getPermissions());
             return super.doUpdate(existing, update);
         }
 
@@ -114,6 +134,12 @@ public class AdminControllers {
         protected void doDelete(Role role) {
             check(role, scope);
             super.doDelete(role);
+        }
+
+        private void requireReview(java.util.Set<String> before, java.util.Set<String> after) {
+            if (access.enabled() && CompanyPermissions.addsSensitiveAccess(before, after)) {
+                throw ApiException.badRequest("Request sensitive role grants in Access management.");
+            }
         }
     }
 
@@ -141,10 +167,10 @@ public class AdminControllers {
         /** Every permission value a role can hold. */
         @GetMapping("/permissions")
         public List<String> permissions() {
-            List<String> out = new ArrayList<>();
+            var out = new LinkedHashSet<String>();
             out.add("*");
-            for (String m : MODULES) {
-                out.add(m + ":read");
+            out.addAll(CompanyPermissions.OPERATIONS);
+            for (String m : CompanyPermissions.MODULES) {
                 if (!m.equals("dashboard")) {
                     out.add(m + ":write");
                 }
@@ -158,14 +184,22 @@ public class AdminControllers {
                 out.add("sensitive:approve");
             }
             if (scope.abacEnabled()) out.addAll(CompanyRecordScope.MARKERS);
-            return out;
+            return List.copyOf(out);
         }
     }       
                      
     private static void check(Role role, TenantDatabaseScope scope) {
-        CompanyRecordScope.checkDelegation(role.getPermissions(), scope.abacEnabled());
-        EmployeeBankService.checkDelegation(role.getPermissions());
-        if (role.getPermissions().contains("sensitive:approve") && !CurrentUser.isPlatformWorkspace()
+        checkPermissions(role.getPermissions(), scope);
+    }
+
+    static void checkPermissions(java.util.Set<String> permissions, TenantDatabaseScope scope) {
+        if (permissions != null && permissions.stream().anyMatch(permission -> permission == null
+                || permission.startsWith("!") || permission.startsWith("@"))) {
+            throw ApiException.badRequest("Roles accept grant permissions only.");
+        }
+        CompanyRecordScope.checkDelegation(permissions, scope.abacEnabled());
+        EmployeeBankService.checkDelegation(permissions);
+        if (permissions.contains("sensitive:approve") && !CurrentUser.isPlatformWorkspace()
                 && !CurrentUser.hasExplicitPermission("sensitive:approve")) {
             throw ApiException.forbidden("You cannot administer the financial approval permission.");
         }

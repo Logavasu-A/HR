@@ -35,10 +35,17 @@ export function clearSession() {
 /** can('leave:approve') — true when the user's role grants it ("*" and "leave:*" also count). */
 export function can(permission) {
   if (!permission) return true
-  const perms = auth.user?.permissions || []
-  if (perms.includes('*') || perms.includes(permission)) return true
-  const module = permission.split(':')[0]
-  return perms.includes(`${module}:*`)
+  return grants(auth.user?.permissions || [], permission)
+}
+
+export function grants(perms, permission) {
+  if (perms.includes(`!${permission}`)) return false
+  if (perms.includes('*') || perms.includes(permission) || perms.includes(`@${permission}`)) return true
+  const [module, action] = permission.split(':')
+  if (perms.includes(`${module}:*`)) return true
+  const legacy = ['create', 'update', 'delete', 'cancel', 'hire'].includes(action) ? `${module}:write`
+    : ['reject', 'submit', 'pay'].includes(action) ? `${module}:approve` : null
+  return legacy != null && perms.includes(legacy) && !perms.includes(`!${legacy}`)
 }
 
 export function isEmployee() {

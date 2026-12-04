@@ -14,7 +14,7 @@ const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
 const notice = ref('')
-const canEdit = computed(() => can('core:write') && explicit('employee-bank:write'))
+const canEdit = computed(() => can('core:update') && explicit('employee-bank:write'))
 
 async function load() {
   try {

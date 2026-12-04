@@ -7,9 +7,9 @@ import java.util.stream.Collectors;
 import shared.common.ApiException;
 
 public enum CompanyRecordScope {
-    COMPANY, DEPARTMENT, DIRECT_REPORTS, SELF, DENY;
+    COMPANY, DEPARTMENT, BRANCH, DIRECT_REPORTS, SELF, DENY;
 
-    public static final List<String> MARKERS = List.of("scope:department", "scope:direct-reports", "scope:self");
+    public static final List<String> MARKERS = List.of("scope:department", "scope:branch", "scope:direct-reports", "scope:self");
     private static final Set<String> TEAM_READS = Set.of("core", "attendance", "leave", "expense", "performance");
     private static final Set<String> TEAM_APPROVALS = Set.of("leave", "expense");
 
@@ -19,6 +19,7 @@ public enum CompanyRecordScope {
         if (markers.size() != 1) return DENY;
         return switch (markers.getFirst()) {
             case "scope:department" -> DEPARTMENT;
+            case "scope:branch" -> BRANCH;
             case "scope:direct-reports" -> DIRECT_REPORTS;
             case "scope:self" -> SELF;
             default -> DENY;
@@ -26,16 +27,18 @@ public enum CompanyRecordScope {
     }
 
     public boolean allows(String module, String action) {
-        return this == COMPANY || ((this == DEPARTMENT || this == DIRECT_REPORTS) &&
+        return this == COMPANY || ((this == DEPARTMENT || this == BRANCH || this == DIRECT_REPORTS) &&
                 (("read".equals(action) && TEAM_READS.contains(module)) ||
-                 ("approve".equals(action) && TEAM_APPROVALS.contains(module))));
+                 (("approve".equals(action) || "reject".equals(action)) && TEAM_APPROVALS.contains(module))));
     }
 
     public Set<String> displayPermissions(Set<String> permissions) {
         if (this == COMPANY) return permissions;
-        return TEAM_READS.stream().flatMap(module -> java.util.stream.Stream.of("read", "approve")
+        var allowed = TEAM_READS.stream().flatMap(module -> java.util.stream.Stream.of("read", "approve", "reject")
                 .filter(action -> allows(module, action)).map(action -> module + ":" + action))
-                .filter(permission -> AuthUser.grants(permissions, permission)).collect(Collectors.toUnmodifiableSet());
+                .filter(permission -> AuthUser.grants(permissions, permission));
+        return java.util.stream.Stream.concat(allowed, permissions.stream().filter(permission -> permission.startsWith("!")))
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     public static void checkDelegation(Set<String> permissions, boolean abacEnabled) {
@@ -47,7 +50,7 @@ public enum CompanyRecordScope {
         if (!abacEnabled || CurrentUser.isPlatformWorkspace()) return;
         var actor = CurrentUser.get();
         if (permissions.stream().anyMatch(permission ->
-                !permission.startsWith("scope:") && !actor.can(permission))) {
+                !permission.startsWith("scope:") && !actor.canDirectly(permission))) {
             throw ApiException.forbidden("You cannot administer permissions you do not hold.");
         }
     }
