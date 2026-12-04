@@ -5,10 +5,6 @@ import java.time.LocalDate;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import shared.common.BaseEntity;
 import modules.leave.model.HolidayList;
-import modules.employee.model.Branch;
-import modules.employee.model.Department;
-import modules.employee.model.Designation;
-
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
