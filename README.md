@@ -135,7 +135,11 @@ The local application uses one PostgreSQL database named `hrms`.
 | `hrms_security` | Tenant isolation functions, platform roles, and finance controls | `platform_roles`, `finance_approval`, `finance_event` |
 | `hrms_archive` | Restricted historical records preserved during consolidation | `original_records` |
 
-The local isolation profile connects as `hrms_isolation_app` and validates the database schema at startup. It has Flyway disabled because it expects an already provisioned database with the RLS policies and restricted role in place. The SQL scripts in `backend/sql/` are one-time upgrades for existing local databases. A database that already has the current schema can start directly.
+The local isolation profile connects as `hrms_isolation_app` and validates the database schema at startup. It has Flyway disabled because it expects an already provisioned database with the RLS policies and restricted role in place. A database that already has the current schema can start directly.
+
+### Local database maintenance
+
+Run the scripts in [backend/sql](backend/sql) with `psql` as a local database administrator when maintaining an existing `hrms` database. The schema rename and archive integrity scripts are one-time upgrades. The [indexing script](backend/sql/index-local-hrms-lookups.sql) adds missing foreign-key indexes and indexes for common sign-in, attendance, leave, payroll, notification, and audit queries. It is safe to rerun and refreshes PostgreSQL planner statistics. It runs separately from the versioned Flyway migrations.
 
 ### Tenancy & Platform Core
 1. **`company`**: Organization registry (`id`, `name`, `code`, `status`, `timezone`, `currency`, `created_at`).
@@ -196,7 +200,7 @@ hr/
 │   ├── start-local-isolation.ps1              # Start the local backend
 │   ├── application-local.properties           # Git-ignored local application settings
 │   ├── .local/.gitkeep                         # Tracks the local settings directory only
-│   ├── sql/                                    # One-time upgrades for existing local databases
+│   ├── sql/                                    # Local schema upgrades and index maintenance
 │   └── src/
 │       ├── app/
 │       │   └── HrmsApplication.java           # Spring Boot main launcher
@@ -275,7 +279,11 @@ In a second terminal, navigate to `frontend` and run:
 npm ci
 npm run dev
 ```
-*Frontend runs on: `http://localhost:5173`*
+Open the frontend at `http://localhost:5173`. If port `5173` or `8081` is already in use, check whether HRMS is already running. Use the existing instance or stop it in its terminal before restarting.
+
+### Local files and Git
+
+`backend/.local/.gitkeep` keeps the local settings directory in Git. Store runtime secrets and database dumps in that directory. Git also ignores `backend/application-local.properties`, local frontend environment files, installed dependencies, build output, and logs. Keep example config files free of real credentials.
 
 ---
 

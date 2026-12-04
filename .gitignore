@@ -8,6 +8,8 @@
 
 # Local configuration and secrets. Keep only the placeholder in backend/.local.
 /backend/application-local.properties
+/backend/application-local.properties.*
+!/backend/application-local.properties.example
 /backend/.local/*
 !/backend/.local/.gitkeep
 .env
@@ -15,6 +17,8 @@
 !.env.example
 !.env.template
 *.secret
+*.secret.*
+!*.secret.example
 
 # Logs and test output
 *.log
@@ -27,7 +31,9 @@
 *.dump.gz
 *.pgdump
 *.backup
+*.sql.bak
 *.sql.gz
+*.sql.zst
 
 # Local assistant settings
 .claude/
