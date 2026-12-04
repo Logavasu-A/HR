@@ -14,11 +14,13 @@ const router = useRouter()
 const route = useRoute()
 const nav = ref(null)
 const search = ref(null)
-const tabletPanel = ref(null)
-const tabletSearch = ref(null)
-const tabletSection = ref(null)
-const tabletOpen = ref(false)
-let tabletTrigger
+const railSearch = ref(null)
+const railPanelOpen = ref(false)
+let railPanelTrigger
+const preview = ref(null)
+const previewPanel = ref(null)
+let previewTrigger
+let previewDismissTimer
 const toggle = ref(null)
 const query = ref('')
 const expandedId = ref(null)
@@ -30,6 +32,7 @@ const preference = props.platform ? 'hrms_platform_sidebar_collapsed' : 'hrms_wo
 const collapsed = ref(localStorage.getItem(preference) === 'true')
 const rail = computed(() => tablet.value || (collapsed.value && !mobile.value))
 const navId = props.platform ? 'platform-navigation' : 'workspace-navigation'
+const previewId = navId + '-module-panel'
 const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
 
 const icons = {
@@ -47,6 +50,7 @@ const icons = {
   audit: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2m-6 6h6m-6 4h6m-6 4h4"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 8-8m-2 2 3 3m-5-1 2 2"/>',
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
+  page: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h4"/>',
 
 }
 const itemIcons = {
@@ -101,9 +105,11 @@ const filtered = computed(() => {
     }),
   })).filter(section => section.items.length)
 })
-const tabletSections = computed(() => tabletSection.value
-  ? filtered.value.filter(section => section.id === tabletSection.value)
-  : filtered.value)
+const railModules = computed(() => sections.value.flatMap(section =>
+  props.platform || (section.items.length === 1 && !section.items[0].links)
+    ? section.items.map(item => ({ id: item.id, title: item.title, icon: item.icon, links: [item] }))
+    : [{ id: section.id, title: section.name, icon: section.icon, links: section.items.flatMap(item => item.links || [item]) }],
+))
 
 function isCurrent(item) {
   const destination = props.path(item.path)
@@ -115,86 +121,114 @@ const branches = computed(() => sections.value.flatMap(section => section.items)
 const activeBranchId = computed(() => branches.value.find(isActive)?.id ?? null)
 const isExpanded = item => expandedId.value === item.id
 const clearSearch = () => { query.value = '' }
-const navigate = () => { closeTablet(false); clearSearch(); emit('navigate') }
+const navigate = () => { closePreview(); closeRailPanel(false); clearSearch(); emit('navigate') }
+
+const cancelPreviewClose = () => clearTimeout(previewDismissTimer)
+
+function closePreview(restoreFocus = false) {
+  cancelPreviewClose()
+  preview.value = null
+  if (restoreFocus) previewTrigger?.focus()
+}
+
+function schedulePreviewClose() {
+  cancelPreviewClose()
+  if (preview.value?.pinned) return
+  previewDismissTimer = setTimeout(() => {
+    if (!previewPanel.value?.contains(document.activeElement)) closePreview()
+  }, 180)
+}
+
+async function showPreview(event, module) {
+  const pinned = event.type !== 'pointerenter'
+  if (!pinned && (event.pointerType === 'touch' || railPanelOpen.value || preview.value?.pinned)) return
+  if (event.type === 'click' && preview.value?.pinned && preview.value.id === module.id) {
+    closePreview(true)
+    return
+  }
+  closeRailPanel(false)
+  cancelPreviewClose()
+  const trigger = event.currentTarget
+  const anchor = trigger.getBoundingClientRect()
+  const left = nav.value.getBoundingClientRect().right
+  previewTrigger = trigger
+  preview.value = { ...module, pinned, left, top: Math.max(8, anchor.top - 4), pointerTop: anchor.height / 2 + 4 }
+  await nextTick()
+  if (previewTrigger !== trigger || !previewPanel.value) return
+  const availableTop = window.innerHeight - previewPanel.value.offsetHeight - 8
+  preview.value.top = Math.max(8, Math.min(anchor.top - 4, availableTop))
+  preview.value.pointerTop = Math.max(12, Math.min(
+    anchor.top + anchor.height / 2 - preview.value.top, previewPanel.value.offsetHeight - 12,
+  ))
+  if (pinned) {
+    const panel = previewPanel.value
+    const target = panel.querySelector('a[aria-current="page"]') || panel.querySelector('a')
+    target?.focus({ preventScroll: true })
+  }
+}
+
+function leavePreviewFocus(event) {
+  if (event.relatedTarget !== previewTrigger && !event.currentTarget.contains(event.relatedTarget)) closePreview()
+}
+
+function dismissPreviewOutside(event) {
+  if (!preview.value || previewTrigger?.contains(event.target) || previewPanel.value?.contains(event.target)) return
+  closePreview()
+}
 
 function toggleBranch(item) {
   expandedId.value = isExpanded(item) ? null : item.id
 }
 
-function closeTablet(restoreFocus = true) {
-  if (!tabletOpen.value) return
-  tabletOpen.value = false
+function closeRailPanel(restoreFocus = true) {
+  if (!railPanelOpen.value) return
+  railPanelOpen.value = false
   clearSearch()
-  if (restoreFocus) tabletTrigger?.focus()
+  if (restoreFocus) railPanelTrigger?.focus()
 }
 
 watch([() => route.path, activeBranchId], ([, id]) => {
   if (id) expandedId.value = id
 }, { immediate: true })
 
+watch([rail, sections, () => route.path], () => closePreview())
+watch([rail, () => route.path], () => closeRailPanel(false))
+
 watch(branches, available => {
   if (!available.some(isExpanded)) expandedId.value = null
 })
 
 watch(matches, term => {
-  if (!term || tablet.value) return
+  if (!term || rail.value) return
   const results = filtered.value.flatMap(section => section.items).filter(item => item.links)
   if (results.length && !results.some(isExpanded)) expandedId.value = results[0].id
 })
 
-function setCollapsed(value) {
-  collapsed.value = value
-  localStorage.setItem(preference, String(value))
-}
-
 async function focusNavigation() {
   await nextTick()
-  const selected = nav.value?.querySelector('a[aria-current="page"]')
+  const selected = nav.value?.querySelector('a[aria-current="page"]') || nav.value?.querySelector('.rail-button.nav-active')
   const first = selected || nav.value?.querySelector('a, button')
   first?.focus()
 }
 
 async function toggleRail() {
   clearSearch()
-  setCollapsed(!collapsed.value)
+  collapsed.value = !collapsed.value
+  localStorage.setItem(preference, String(collapsed.value))
   await nextTick()
   toggle.value?.focus()
 }
 
-async function openSection(section) {
-  if (tablet.value) {
-    if (tabletOpen.value && tabletSection.value === section.id) {
-      closeTablet()
-      return
-    }
-    tabletTrigger = document.activeElement
-    clearSearch()
-    tabletSection.value = section.id
-    tabletOpen.value = true
-    await nextTick()
-    tabletPanel.value?.querySelector('a, button')?.focus()
-    return
-  }
-  const selected = section.items.find(isActive) || section.items[0]
-  if (selected?.links) expandedId.value = selected.id
-  setCollapsed(false)
-  await nextTick()
-  const element = document.getElementById(navId + '-section-' + section.id)
-  const target = element?.querySelector('a[aria-current="page"]') || element?.querySelector('a, button')
-  target?.focus()
-}
-
 async function focusSearch() {
-  if (tablet.value) {
-    tabletTrigger = document.activeElement
-    tabletSection.value = null
-    tabletOpen.value = true
+  closePreview()
+  if (rail.value) {
+    if (!railPanelOpen.value) railPanelTrigger = document.activeElement
+    railPanelOpen.value = true
     await nextTick()
-    tabletSearch.value?.focus()
+    railSearch.value?.focus()
     return
   }
   if (mobile.value) emit('open')
-  else if (rail.value) setCollapsed(false)
   await nextTick()
   search.value?.focus()
   search.value?.select()
@@ -239,18 +273,23 @@ function syncViewport() {
   mobile.value = viewport.matches
   tablet.value = tabletViewport.matches
   if (!mobile.value && props.open) emit('close')
-  if (!tablet.value) closeTablet(false)
 }
 onMounted(() => {
   viewport.addEventListener('change', syncViewport)
   tabletViewport.addEventListener('change', syncViewport)
   window.addEventListener('keydown', handleShortcut)
+  window.addEventListener('resize', closePreviewOnResize)
+  document.addEventListener('pointerdown', dismissPreviewOutside)
 })
 onUnmounted(() => {
   viewport.removeEventListener('change', syncViewport)
   tabletViewport.removeEventListener('change', syncViewport)
   window.removeEventListener('keydown', handleShortcut)
+  window.removeEventListener('resize', closePreviewOnResize)
+  document.removeEventListener('pointerdown', dismissPreviewOutside)
+  closePreview()
 })
+function closePreviewOnResize() { closePreview() }
 defineExpose({ focusNavigation, clearSearch })
 </script>
 
@@ -288,25 +327,17 @@ defineExpose({ focusNavigation, clearSearch })
       </form>
     </div>
 
-    <nav :id="navId" ref="nav" :aria-label="platform ? 'Platform sidebar' : 'Workspace navigation'">
+    <nav :id="navId" ref="nav" :aria-label="platform ? 'Platform sidebar' : 'Workspace navigation'"
+      @scroll="closePreview()" @keydown.esc="closePreview()">
       <div v-if="rail" class="sidebar-rail">
-        <template v-for="section in sections" :key="section.id">
-          <template v-if="platform || (section.items.length === 1 && !section.items[0].links)">
-            <router-link v-for="item in section.items" :key="item.id" :to="path(item.path)"
-              class="sidebar-icon-button rail-button" :class="{ 'nav-active': isCurrent(item) }"
-              :aria-label="item.title" :title="item.title" @click="navigate">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
-                stroke-linejoin="round" aria-hidden="true" v-html="icons[item.icon]"></svg>
-            </router-link>
-          </template>
-          <button v-else type="button" class="sidebar-icon-button rail-button"
-            :class="{ 'nav-active': section.items.some(isActive) }" :aria-label="'Open ' + section.name + ' menu'"
-            :aria-expanded="tablet ? tabletOpen && tabletSection === section.id : undefined"
-            :title="section.name" @click="openSection(section)">
+          <button v-for="module in railModules" :key="module.id" type="button" class="sidebar-icon-button rail-button"
+            :class="{ 'nav-active': module.links.some(isCurrent) }" :aria-label="'Open ' + module.title + ' menu'"
+            :aria-expanded="preview?.id === module.id" :aria-controls="preview?.id === module.id ? previewId : undefined"
+            aria-keyshortcuts="ArrowRight" @pointerenter="showPreview($event, module)" @pointerleave="schedulePreviewClose"
+            @keydown.right.prevent="showPreview($event, module)" @click="showPreview($event, module)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
-              stroke-linejoin="round" aria-hidden="true" v-html="icons[section.icon]"></svg>
+              stroke-linejoin="round" aria-hidden="true" v-html="icons[module.icon] || icons.page"></svg>
           </button>
-        </template>
       </div>
 
       <template v-else>
@@ -358,18 +389,43 @@ defineExpose({ focusNavigation, clearSearch })
     </div>
   </aside>
   <Teleport to="body">
-    <template v-if="tablet && tabletOpen">
-      <div class="tablet-nav-backdrop" aria-hidden="true" @click="closeTablet()"></div>
-      <nav ref="tabletPanel" class="tablet-nav-panel" aria-label="Sidebar submenu" @keydown.esc.stop="closeTablet()">
-        <form v-if="!tabletSection" class="sidebar-search" role="search" @submit.prevent="selectSearchResult">
-          <input ref="tabletSearch" v-model="query" type="search" autocomplete="off" aria-label="Search menu"
+    <nav v-if="preview" :id="previewId" ref="previewPanel" class="rail-preview" :aria-label="preview.title + ' pages'"
+      :style="{ left: preview.left + 'px', top: preview.top + 'px', '--rail-preview-anchor': preview.pointerTop + 'px' }"
+      @pointerenter="cancelPreviewClose" @pointerleave="schedulePreviewClose"
+      @focusout="leavePreviewFocus" @keydown.esc.stop="closePreview(true)">
+      <div class="rail-preview-surface">
+        <header class="rail-preview-header">
+          <span class="rail-preview-module-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true" v-html="icons[preview.icon] || icons.page"></svg>
+          </span>
+          <h2>{{ preview.title }}</h2>
+        </header>
+        <div class="rail-preview-links">
+          <router-link v-for="link in preview.links" :key="link.path" :to="path(link.path)"
+            :aria-current="isCurrent(link) ? 'page' : undefined" @click="navigate">
+            <svg class="rail-preview-page-icon" viewBox="0 0 24 24" aria-hidden="true"
+              v-html="icons[itemIcons[link.path]] || icons.page"></svg>
+            <span>{{ link.title }}</span>
+            <svg class="rail-preview-arrow" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m9 6 6 6-6 6"/>
+            </svg>
+          </router-link>
+        </div>
+      </div>
+    </nav>
+    <template v-if="rail && railPanelOpen">
+      <div class="rail-nav-backdrop" aria-hidden="true" @click="closeRailPanel()"></div>
+      <nav class="rail-nav-panel" aria-label="Navigation search" @keydown.esc.stop="closeRailPanel()">
+        <form class="sidebar-search" role="search" @submit.prevent="selectSearchResult">
+          <input ref="railSearch" v-model="query" type="search" autocomplete="off" aria-label="Search menu"
             placeholder="Search menu" @keydown.esc="escapeSearch"/>
         </form>
-        <p v-if="!tabletSections.length" class="sidebar-empty" role="status">No matching pages</p>
-        <div v-for="section in tabletSections" :key="section.id" class="sidebar-section">
+        <p v-if="!filtered.length" class="sidebar-empty" role="status">No matching pages</p>
+        <div v-for="section in filtered" :key="section.id" class="sidebar-section">
           <h2 class="sidebar-section-title">{{ section.name }}</h2>
           <router-link v-for="link in section.items.flatMap(item => item.links || [item])" :key="link.path"
-            :to="path(link.path)" class="sidebar-row" :class="{ 'nav-active': isCurrent(link) }" @click="navigate">
+            :to="path(link.path)" class="sidebar-row" :class="{ 'nav-active': isCurrent(link) }"
+            :aria-current="isCurrent(link) ? 'page' : undefined" @click="navigate">
             {{ link.title }}
           </router-link>
         </div>
@@ -386,8 +442,7 @@ defineExpose({ focusNavigation, clearSearch })
   border-color: var(--sb-border);
   color: var(--sb-text-2);
 }
-.hr-sidebar.is-collapsed { width: var(--sidebar-rail-width); }
-.hr-sidebar.is-tablet { z-index: 25; }
+.hr-sidebar.is-collapsed { width: var(--sidebar-rail-width); z-index: 25; }
 .sidebar-brand { display: flex; min-height: 64px; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; }
 .sidebar-brand img { width: 128px; height: auto; }
 .sidebar-search-area { padding: 0 12px 4px; }
@@ -406,7 +461,7 @@ defineExpose({ focusNavigation, clearSearch })
   flex: 0 0 auto; padding: 0 5px; border: 1px solid var(--sb-border);
   border-radius: 5px; color: var(--sb-muted); font: inherit; font-size: 11px; line-height: 20px;
 }
-.hr-sidebar nav, .tablet-nav-panel { scrollbar-width: thin; scrollbar-color: var(--sb-border) transparent; }
+.hr-sidebar nav, .rail-nav-panel { scrollbar-width: thin; scrollbar-color: var(--sb-border) transparent; }
 .hr-sidebar nav { padding: 8px 10px 16px; overscroll-behavior: contain; }
 .hr-sidebar nav::-webkit-scrollbar-thumb { background-color: var(--sb-border); }
 .sidebar-section + .sidebar-section { margin-top: 13px; }
@@ -420,8 +475,8 @@ defineExpose({ focusNavigation, clearSearch })
 }
 .hr-sidebar .sidebar-row { width: 100%; min-height: 37px; padding: 5px 10px; margin: 1px 0; gap: 8px; font-size: 13.5px; font-weight: 500; }
 .sidebar-row:hover, .sidebar-icon-button:hover, .sidebar-user-card:hover { color: var(--sb-text); background: var(--sb-hover); }
-.hr-sidebar .nav-active, .hr-sidebar .router-link-exact-active, .tablet-nav-panel .nav-active {
-  background: var(--sb-active-bg); color: var(--sb-text);
+.hr-sidebar .nav-active, .hr-sidebar .router-link-exact-active, .rail-nav-panel .nav-active {
+  background: var(--sb-active-bg); color: var(--sb-accent);
   box-shadow: inset 0 0 0 1px var(--sb-active-border), inset 2px 0 var(--sb-accent);
 }
 .hr-sidebar .nav-active, .hr-sidebar .router-link-exact-active { font-weight: 650; }
@@ -434,8 +489,8 @@ defineExpose({ focusNavigation, clearSearch })
 .sidebar-chevron.is-open { transform: rotate(90deg); }
 .sidebar-submenu { margin: 1px 0 5px 19px; padding: 0 0 0 10px; list-style: none; border-left: 1px solid var(--sb-border); }
 .hr-sidebar .sidebar-child { min-height: 32px; font-size: 13px; }
-.sidebar-child[aria-current="page"], .tablet-nav-panel .nav-active { position: relative; }
-.sidebar-child[aria-current="page"]::after, .tablet-nav-panel .nav-active::after {
+.sidebar-child[aria-current="page"], .rail-nav-panel .nav-active { position: relative; }
+.sidebar-child[aria-current="page"]::after, .rail-nav-panel .nav-active::after {
   content: ''; position: absolute; inset: 50% 7px auto auto; transform: translateY(-50%);
   width: 4px; height: 4px; border-radius: 50%; background: var(--sb-accent);
 }
@@ -455,6 +510,60 @@ defineExpose({ focusNavigation, clearSearch })
 .is-collapsed .sidebar-brand, .is-collapsed .sidebar-search-area { display: flex; justify-content: center; padding-inline: 0; }
 .is-collapsed nav { padding-inline: 0; }
 .sidebar-rail { display: grid; justify-items: center; gap: 4px; }
+.rail-preview {
+  position: fixed; z-index: 26; width: min(21rem, calc(100vw - var(--sidebar-rail-width) - 12px));
+  padding-left: 8px; color: var(--sb-text);
+}
+.rail-preview::before {
+  content: ''; position: absolute; z-index: -1; left: -17px;
+  top: calc(var(--rail-preview-anchor) - 18px); width: 26px; height: 36px;
+}
+.rail-preview::after {
+  content: ''; position: absolute; left: 4px; top: calc(var(--rail-preview-anchor) - 4px);
+  width: 9px; height: 9px; transform: rotate(45deg); pointer-events: none;
+  border-left: 1px solid var(--sb-active-border); border-bottom: 1px solid var(--sb-active-border);
+  background: var(--sb-bg-mid);
+}
+.rail-preview-surface {
+  display: flex; flex-direction: column; max-height: calc(100dvh - 16px);
+  padding: 10px; border: 1px solid var(--sb-active-border); border-radius: 13px;
+  background: var(--sb-bg-mid); box-shadow: var(--shadow-menu);
+}
+.rail-preview-header {
+  display: flex; align-items: center; gap: 9px; padding: 1px 2px 9px;
+  margin-bottom: 8px; border-bottom: 1px solid var(--sb-border);
+}
+.rail-preview h2 { margin: 0; color: var(--sb-text); font-size: 14px; font-weight: 700; }
+.rail-preview svg {
+  flex: 0 0 auto; width: 16px; height: 16px; fill: none; stroke: currentColor;
+  stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.rail-preview-module-icon {
+  display: grid; place-items: center; flex: 0 0 auto; width: 28px; height: 28px;
+  border: 1px solid var(--sb-border); border-radius: 7px; color: var(--sb-accent); background: var(--sb-hover);
+}
+.rail-preview-links {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; min-height: 0;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--sb-border) transparent;
+}
+.rail-preview-links a {
+  display: flex; align-items: center; gap: 7px; min-height: 41px; padding: 6px 8px;
+  border: 1px solid var(--sb-border); border-radius: 8px; background: var(--sb-hover);
+  color: var(--sb-text-2); font-size: 12.5px; font-weight: 600; line-height: 1.35; text-decoration: none;
+}
+.rail-preview-links a span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rail-preview-links a:only-child { grid-column: 1 / -1; }
+.rail-preview-page-icon, .rail-preview-arrow { color: var(--sb-muted); }
+.rail-preview-links .rail-preview-arrow { width: 11px; height: 11px; }
+.rail-preview-links a:hover, .rail-preview-links a[aria-current="page"] {
+  color: var(--sb-text); border-color: var(--sb-active-border); background: var(--sb-active-bg);
+}
+.rail-preview-links a[aria-current="page"] { color: var(--sb-accent); box-shadow: inset 2px 0 var(--sb-accent); }
+.rail-preview-links a[aria-current="page"] svg { color: var(--sb-accent); }
+.rail-preview-links a:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: -2px; }
+@media (pointer: coarse) {
+  .rail-preview-links a { min-height: var(--tap-target); }
+}
 .sidebar-footer {
   flex: 0 0 auto; display: flex; align-items: center; gap: 3px; margin: 0 12px;
   padding: 10px 0; border-top: 1px solid var(--sb-border);
@@ -474,16 +583,16 @@ defineExpose({ focusNavigation, clearSearch })
 .sidebar-user-meta > span { font-size: 11.5px; color: var(--sb-muted); }
 .is-collapsed .sidebar-footer { flex-direction: column; margin-inline: 8px; }
 .hr-sidebar :is(a, button):focus-visible { outline: 2px solid var(--sb-accent); outline-offset: -2px; }
-.tablet-nav-backdrop { position: fixed; inset: 0; z-index: 23; }
-.tablet-nav-panel {
+.rail-nav-backdrop { position: fixed; inset: 0; z-index: 23; }
+.rail-nav-panel {
   position: fixed; z-index: 24; inset: var(--space-16) auto auto calc(var(--sidebar-rail-width) + var(--space-8));
   width: min(17rem, calc(100% - var(--sidebar-rail-width) - var(--space-24)));
   max-height: calc(100dvh - 2 * var(--space-16)); overflow-y: auto;
   padding: var(--space-12); border: 1px solid var(--sb-border);
   border-radius: var(--radius); background: var(--sb-bg-mid); box-shadow: var(--shadow-menu);
 }
-.tablet-nav-panel .sidebar-row { min-height: var(--tap-target); padding: var(--space-8); overflow-wrap: anywhere; }
-.tablet-nav-panel a:focus-visible { outline-color: var(--sb-accent); outline-offset: -2px; }
+.rail-nav-panel .sidebar-row { min-height: var(--tap-target); padding: var(--space-8); overflow-wrap: anywhere; }
+.rail-nav-panel a:focus-visible { outline-color: var(--sb-accent); outline-offset: -2px; }
 .is-tablet :is(.sidebar-row, .sidebar-icon-button, .sidebar-user-card) { min-height: var(--tap-target); min-width: var(--tap-target); }
 .is-tablet.is-collapsed .sidebar-brand { min-height: var(--space-16); }
 @media (width < 768px) {

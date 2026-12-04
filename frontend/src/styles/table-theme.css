@@ -178,12 +178,13 @@ table thead th,
   inline-size: .75rem;
   block-size: .75rem;
   flex-shrink: 0;
-  color: var(--text-muted);
+  color: var(--gold-strong);
   transition: color 0.14s ease;
 }
 
 .data-table thead th.sorted .sort-indicator {
-  color: var(--primary);
+  color: var(--gold-strong);
+  stroke-width: 2.2;
 }
 
 /* ---------- Table Body Rows & Cells ---------- */

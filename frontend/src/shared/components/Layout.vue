@@ -233,6 +233,7 @@ onUnmounted(() => {
   background: var(--primary);
   border-color: var(--ink-text);
 }
+.topbar :deep(.finance-trigger) { color: var(--gold-on-dark); }
 .topbar :is(.menu-btn, .bell):focus-visible, .topbar :deep(.finance-trigger:focus-visible) {
   outline: 2px solid var(--ink-accent);
   outline-offset: 2px;

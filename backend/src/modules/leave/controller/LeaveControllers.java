@@ -11,15 +11,12 @@ import modules.leave.repository.LeaveApplicationRepo;
 import modules.leave.repository.LeaveTypeRepo;
 import modules.leave.service.LeaveService;
 
-import java.time.LocalDate;
 import java.util.List;
 
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import shared.common.CrudController;
@@ -127,22 +124,6 @@ public class LeaveControllers {
         @PostMapping("/{id}/cancel")
         public LeaveApplication cancel(@PathVariable Long id) {
             return service.cancel(id, null);
-        }
-    }
-
-    @RestController
-    @RequestMapping("/api/leave/balances")
-    public static class Balances {
-
-        private final LeaveService service;
-
-        public Balances(LeaveService service) {
-            this.service = service;
-        }
-
-        @GetMapping
-        public List<LeaveService.Balance> balances(@RequestParam Long employeeId) {
-            return service.balances(employeeId, LocalDate.now());
         }
     }
 }
