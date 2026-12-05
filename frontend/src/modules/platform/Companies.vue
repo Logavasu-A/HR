@@ -249,10 +249,8 @@ function save() {
 }
 
 const invitationRecipient = ref('')
-const localInvitationLink = ref('')
 watch(() => selection.value?.id, () => {
   invitationRecipient.value = ''
-  localInvitationLink.value = ''
 })
 
 function change(action) {
@@ -261,11 +259,18 @@ function change(action) {
     const recipient = invitationRecipient.value.trim()
     const body = recipient && ['invitation/resend', 'invitation/local'].includes(action) ? { adminEmail: recipient } : undefined
     const result = await platform('/companies/' + id + '/' + action, 'POST', body)
+    if (action === 'invitation/local') {
+      const invitation = new URL(result?.link || '', window.location.origin)
+      if (invitation.pathname !== '/accept-admin-invite' || !invitation.hash) {
+        throw new Error('The server did not return a usable invitation link.')
+      }
+      window.location.assign(invitation.pathname + invitation.hash)
+      return
+    }
     await select(id)
     await refresh()
-    localInvitationLink.value = result?.link || ''
     noticeKind.value = result?.delivered === false ? 'warn' : 'ok'
-    notice.value = result?.link ? 'Local invitation created.' : result
+    notice.value = result
       ? (result.delivered ? 'Invitation sent.' : 'Invitation email could not be delivered.') : 'Company updated.'
   })
 }
@@ -297,7 +302,7 @@ onMounted(start)
         <button v-if="results" class="btn small" :disabled="busy" @click="run(() => refresh())">Refresh</button>
         <button v-if="results" class="btn primary" type="button" :disabled="busy" @click="showEditor(add)">Add company</button>
     </PlatformPageHeader>
-    <PlatformState v-if="error" kind="error" title="Company request failed" :message="error">
+    <PlatformState v-if="error && (!selection || form)" kind="error" title="Company request failed" :message="error">
       <button v-if="!results" class="btn small" type="button" :disabled="busy" @click="start">Try again</button>
     </PlatformState>
     <p v-if="notice" class="alert" :class="noticeKind" role="status">{{ notice }}</p>
@@ -375,11 +380,11 @@ onMounted(start)
           <div v-if="selection.status === 'PENDING'" class="invite-recovery">
             <p v-if="!selection.mail_enabled">Email is disabled. A Super Admin can generate a one-time local invitation.</p>
             <label>Replacement admin email (optional)<input v-model="invitationRecipient" type="email" placeholder="Keep current recipient" /></label>
-            <a v-if="localInvitationLink" class="btn" :href="localInvitationLink" target="_blank" rel="noopener noreferrer">Open one-time invitation</a>
           </div>
         </div>
         <template #footer>
           <div class="company-modal-footer">
+            <p v-if="error" class="alert company-modal-error" role="alert">{{ error }}</p>
             <div class="company-modal-footer-left">
               <button v-if="selection.status === 'ACTIVE'" class="btn danger" type="button" :disabled="busy" @click="change('suspend')">Suspend company</button>
               <button v-if="selection.status === 'SUSPENDED'" class="btn" type="button" :disabled="busy" @click="change('reactivate')">Reactivate company</button>
@@ -555,7 +560,6 @@ onMounted(start)
 .owner-actions a { text-decoration: none; }
 .invite-recovery { display: grid; gap: 8px; margin-top: 14px; }
 .invite-recovery label { display: grid; gap: 5px; }
-.invite-recovery a { justify-self: start; }
 .owner-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
 .owner-metric {
   min-width: 0;
@@ -711,6 +715,7 @@ onMounted(start)
   align-items: center;
   gap: 8px;
 }
+.company-modal-error { flex-basis: 100%; margin: 0; }
 
 .owner-activity { min-width: 0; overflow: hidden; padding: var(--platform-card-padding); }
 .owner-activity .owner-panel-heading { margin-bottom: var(--space-16); padding-inline-start: 2px; }
