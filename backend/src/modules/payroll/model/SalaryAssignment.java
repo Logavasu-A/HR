@@ -12,6 +12,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -34,6 +35,7 @@ public class SalaryAssignment extends BaseEntity {
     private SalaryStructure structure;
 
     @NotNull
+    @PositiveOrZero
     private BigDecimal baseAmount;
 
     @NotNull

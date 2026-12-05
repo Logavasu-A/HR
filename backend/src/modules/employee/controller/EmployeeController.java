@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import shared.common.CrudController;
 import shared.common.ApiException;
+import shared.common.PhoneNumbers;
 
 @RestController
 @RequestMapping("/api/core/employees")
@@ -48,11 +49,13 @@ public class EmployeeController extends CrudController<Employee> {
 
     @Override
     protected Employee doCreate(Employee body) {
+        PhoneNumbers.validateChange(null, body.getPhone());
         return service.create(body);
     }
 
     @Override
     protected Employee doUpdate(Employee existing, Employee body) {
+        PhoneNumbers.validateChange(existing.getPhone(), body.getPhone());
         if (body.getEmployeeCode() == null || body.getEmployeeCode().isBlank()) {
             body.setEmployeeCode(existing.getEmployeeCode());
         }

@@ -11,6 +11,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.DecimalMin;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -37,5 +38,6 @@ public class LeaveAllocation extends BaseEntity {
     private LocalDate toDate;
 
     @NotNull
+    @DecimalMin("0.01")
     private BigDecimal days;
 }

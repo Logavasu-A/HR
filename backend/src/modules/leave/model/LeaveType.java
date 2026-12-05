@@ -7,6 +7,7 @@ import shared.common.BaseEntity;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -19,6 +20,7 @@ public class LeaveType extends BaseEntity {
     @NotBlank
     private String name;
 
+    @PositiveOrZero
     private BigDecimal maxDaysPerYear;
 
     private boolean carryForward;

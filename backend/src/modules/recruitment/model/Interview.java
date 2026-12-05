@@ -12,6 +12,8 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -48,5 +50,7 @@ public class Interview extends BaseEntity {
 
     private String feedback;
 
+    @Min(1)
+    @Max(5)
     private Integer rating;
 }

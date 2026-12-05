@@ -17,8 +17,7 @@ const props = defineProps({
 const id = nextId++
 const triggerRef = localRef(null)
 const menuRef = localRef(null)
-const pos = localRef({ top: 0, left: 0 })
-const placement = localRef('bottom')
+const pos = localRef(null)
 
 const isOpen = computed(() => openMenuId.value === id)
 
@@ -58,6 +57,7 @@ function resolveTone(item) {
 
 function close() {
   if (openMenuId.value === id) openMenuId.value = null
+  pos.value = null
 }
 
 async function positionMenu() {
@@ -68,23 +68,16 @@ async function positionMenu() {
 
   const rect = btn.getBoundingClientRect()
   const menuW = menu.offsetWidth || 176
-  const menuH = menu.offsetHeight || 110
   const gap = 6
   const margin = 10
 
-  // Prefer opening below; flip upward when near bottom of viewport.
-  const spaceBelow = window.innerHeight - rect.bottom
-  const openBelow = spaceBelow >= menuH + gap + margin
-  placement.value = openBelow ? 'bottom' : 'top'
-
-  let top = openBelow ? rect.bottom + gap : rect.top - menuH - gap
-  top = Math.max(margin, Math.min(top, window.innerHeight - menuH - margin))
+  const top = rect.bottom + gap
 
   // Align right edge to trigger button, clamped inside viewport.
   let left = rect.right - menuW
   left = Math.max(margin, Math.min(left, window.innerWidth - menuW - margin))
 
-  pos.value = { top, left }
+  pos.value = { top, left, maxHeight: Math.max(0, window.innerHeight - top - margin) }
 }
 
 function getMenuButtons() {
@@ -96,6 +89,7 @@ async function toggle() {
     close()
     return
   }
+  pos.value = null
   openMenuId.value = id
   await positionMenu()
 }
@@ -183,9 +177,8 @@ onUnmounted(() => {
         v-if="isOpen"
         ref="menuRef"
         class="action-menu-pop"
-        :class="`action-menu-pop--${placement}`"
         role="menu"
-        :style="{ top: `${pos.top}px`, left: `${pos.left}px` }"
+        :style="pos ? { top: `${pos.top}px`, left: `${pos.left}px`, maxHeight: `${pos.maxHeight}px` } : { visibility: 'hidden' }"
         @click.stop
       >
         <template v-for="(item, idx) in items" :key="item.label">

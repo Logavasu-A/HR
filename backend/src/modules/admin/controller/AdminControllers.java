@@ -20,6 +20,7 @@ import shared.common.ApiException;
 import shared.common.PageResponse;
 import modules.admin.repository.AuditLogRepo;
 import shared.security.CurrentUser;
+import shared.security.PasswordPolicy;
 import shared.security.CompanyRecordScope;
 import shared.security.CompanyPermissions;
 import shared.security.CompanyAccess;
@@ -49,9 +50,7 @@ public class AdminControllers {
         protected AppUser doCreate(AppUser body) {
             validateAssignedRole(body);
             requireAssignmentReview(java.util.Set.of(), body);
-            if (body.getPassword() == null || body.getPassword().length() < 8) {
-                throw ApiException.badRequest("Password must be at least 8 characters");
-            }
+            PasswordPolicy.validateCompanyUserPassword(body.getPassword());
             body.setPasswordHash(encoder.encode(body.getPassword()));
             return repo.save(body);
         }
@@ -61,10 +60,8 @@ public class AdminControllers {
             checkExistingAccess(existing);
             validateAssignedRole(body);
             requireAssignmentReview(existing.getRole().getPermissions(), body);
-            if (body.getPassword() != null && !body.getPassword().isBlank()) {
-                if (body.getPassword().length() < 8) {
-                    throw ApiException.badRequest("Password must be at least 8 characters");
-                }
+            if (body.getPassword() != null && !body.getPassword().isEmpty()) {
+                PasswordPolicy.validateCompanyUserPassword(body.getPassword());
                 body.setPasswordHash(encoder.encode(body.getPassword()));
             } else {
                 body.setPasswordHash(existing.getPasswordHash());

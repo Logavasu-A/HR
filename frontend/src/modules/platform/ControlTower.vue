@@ -323,7 +323,7 @@ onBeforeUnmount(() => request?.abort())
               </td></tr>
             </tbody>
           </table>
-          <table v-else class="data-table tower-table responsive-table data-table--records" role="table">
+          <table v-else class="data-table tower-table responsive-table data-table--records actions-in-flow" role="table">
             <thead><tr>
               <th scope="col" class="company-col">Company</th><th scope="col" class="num">Employees</th><th scope="col" class="num">Active</th><th scope="col" class="num">Worked share</th>
               <th scope="col" class="num">Approved leave days</th><th scope="col" class="num">Applicants</th><th scope="col" class="num">Net payroll</th>
@@ -443,28 +443,19 @@ onBeforeUnmount(() => request?.abort())
 .company-panel { overflow: hidden; }
 .company-panel .table-wrapper { border: 1px solid var(--line); border-radius: var(--radius-sm); overflow-x: auto; }
 
-.tower-table th,
-.tower-table td {
-  text-align: center !important;
-  vertical-align: middle !important;
-  padding: 10px 12px !important;
-}
 .tower-table th {
-  white-space: nowrap !important;
   font-size: 11.5px;
   letter-spacing: 0.03em;
 }
-.tower-table td.num { text-align: center !important; }
-.tower-table th.actions-col,
-.tower-table td.actions {
-  position: static !important;
-  text-align: center !important;
-  width: 7.5rem;
+.tower-table th.actions-col { width: 7.5rem; }
+@media (min-width: 768px) {
+  .tower-table :is(th, td) { padding: 10px 12px; }
+  .tower-table :is(.actions-col, .actions) { text-align: center; }
+  .tower-table .company-col { min-width: 175px; }
 }
-.company-col { min-width: 175px; }
-.company-cell-inner { display: flex; flex-direction: column; align-items: center; gap: 5px; }
-.company-name-link { font-weight: 650; line-height: 1.3; }
-.company-meta { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 0; }
+.tower-table .company-cell-inner { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.company-name-link { font-weight: 650; line-height: 1.3; text-align: start; }
+.company-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .company-currency-tag {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;

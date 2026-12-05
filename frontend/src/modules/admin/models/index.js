@@ -9,9 +9,9 @@ export default [
       { key: 'active', label: 'Active', badge: true },
     ],
     fields: [
-      { key: 'username', label: 'Username', type: 'text', required: true },
-      { key: 'email', label: 'Email (for notifications)', type: 'text' },
-      { key: 'password', label: 'Password (8+ characters; blank keeps the current one)', type: 'password' },
+      { key: 'username', label: 'Username', type: 'text', maxLength: 80, required: true },
+      { key: 'email', label: 'Email (for notifications)', type: 'email', maxLength: 160 },
+      { key: 'password', label: 'Password (8+ characters; blank keeps the current one)', type: 'password', requiredOnCreate: true },
       { key: 'role', label: 'Role', type: 'ref', endpoint: '/admin/roles', required: true },
       { key: 'employee', label: 'Employee', type: 'ref', endpoint: '/core/employees' },
       { key: 'active', label: 'Active', type: 'checkbox', default: true },

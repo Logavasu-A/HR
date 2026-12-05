@@ -7,6 +7,7 @@ import shared.common.BaseEntity;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Min;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -23,5 +24,6 @@ public class ShiftType extends BaseEntity {
 
     private LocalTime endTime;
 
+    @Min(0)
     private Integer graceMinutes;
 }

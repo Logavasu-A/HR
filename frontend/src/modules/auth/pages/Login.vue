@@ -8,7 +8,7 @@ import PageBackButton from '@/shared/components/PageBackButton.vue'
 
 const router = useRouter()
 const route = useRoute()
-const companyCode = ref(typeof route.query.company === 'string' ? route.query.company : 'initial')
+const companyCode = ref(typeof route.query.company === 'string' ? route.query.company.toUpperCase() : 'INITIAL')
 const username = ref('')
 const password = ref('')
 const showPassword = ref(false)
@@ -22,7 +22,7 @@ onMounted(() => {
   if (saved) {
     try {
       const parsed = JSON.parse(saved)
-      if (parsed.companyCode) companyCode.value = parsed.companyCode
+      if (typeof parsed.companyCode === 'string' && parsed.companyCode) companyCode.value = parsed.companyCode.toUpperCase()
       if (parsed.username) username.value = parsed.username
     } catch {}
   }
@@ -38,7 +38,7 @@ async function login() {
   busy.value = true
   error.value = ''
   try {
-    const code = companyCode.value?.trim() || 'initial'
+    const code = companyCode.value.trim() || 'INITIAL'
     const user = username.value?.trim() || ''
 
     if (rememberMe.value) {
@@ -139,8 +139,9 @@ async function login() {
                     <path d="M9 8h2m2 0h2m-6 4h2m2 0h2m-5 9v-4h4v4" />
                   </svg>
                 </span>
-                <input id="company-code" v-model.trim="companyCode" type="text" autocomplete="organization"
-                  placeholder="e.g. initial" maxlength="40" required />
+                <input id="company-code" :value="companyCode" type="text" autocomplete="organization"
+                  @input="companyCode = $event.target.value = $event.target.value.toUpperCase()"
+                  placeholder="e.g. INITIAL" maxlength="40" required />
               </div>
             </div>
 

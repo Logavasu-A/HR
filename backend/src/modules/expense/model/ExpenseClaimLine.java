@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.DecimalMin;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -31,5 +32,6 @@ public class ExpenseClaimLine extends shared.tenancy.TenantOwned {
 
     private String description;
 
+    @DecimalMin("0.01")
     private BigDecimal amount;
 }

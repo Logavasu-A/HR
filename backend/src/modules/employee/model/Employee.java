@@ -1,5 +1,7 @@
 package modules.employee.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.time.LocalDate;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -13,6 +15,9 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.AssertTrue;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.NotFound;
@@ -43,6 +48,8 @@ public class Employee extends BaseEntity {
     private String firstName;
 
     private String lastName;
+    @Email
+    @Size(max = 160)
     private String email;
     private String phone;
 
@@ -92,5 +99,12 @@ public class Employee extends BaseEntity {
         String first = firstName == null ? "" : firstName;
         String last = lastName == null ? "" : lastName;
         return (first + " " + last).trim();
+    }
+
+    @JsonIgnore
+    @AssertTrue(message = "joining date must follow birth date and relieving date must follow joining date")
+    public boolean isEmploymentDatesValid() {
+        return dateOfJoining == null || ((dateOfBirth == null || !dateOfJoining.isBefore(dateOfBirth))
+                && (relievingDate == null || !relievingDate.isBefore(dateOfJoining)));
     }
 }

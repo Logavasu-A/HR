@@ -13,9 +13,9 @@ if (-not $env:PGPASSWORD -or -not $env:HRMS_TEST_PLATFORM_PASSWORD) {
 }
 $p=$Psql
 $tenant=[Guid]::NewGuid().ToString()
-$code='workflow-smoke-'+$tenant.Substring(0,8)
+$code=('workflow-smoke-'+$tenant.Substring(0,8)).ToUpperInvariant()
 $pendingTenant=[Guid]::NewGuid().ToString()
-$pendingCode='workflow-invite-'+$pendingTenant.Substring(0,8)
+$pendingCode=('workflow-invite-'+$pendingTenant.Substring(0,8)).ToUpperInvariant()
 $platformHeaders=$null
 $pass=[Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(20))
 function Sql($sql) {

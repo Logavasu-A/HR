@@ -17,7 +17,7 @@ export default [
       employeeField,
       { key: 'leaveType', label: 'Leave type', type: 'ref', endpoint: '/leave/types', required: true },
       { key: 'fromDate', label: 'From', type: 'date', required: true },
-      { key: 'toDate', label: 'To', type: 'date', required: true },
+      { key: 'toDate', label: 'To', type: 'date', minField: 'fromDate', required: true },
       { key: 'halfDay', label: 'Half day', type: 'checkbox' },
       { key: 'reason', label: 'Reason', type: 'textarea' },
     ],
@@ -42,8 +42,8 @@ export default [
       employeeField,
       { key: 'leaveType', label: 'Leave type', type: 'ref', endpoint: '/leave/types', required: true },
       { key: 'fromDate', label: 'From', type: 'date', required: true },
-      { key: 'toDate', label: 'To', type: 'date', required: true },
-      { key: 'days', label: 'Days', type: 'number', required: true },
+      { key: 'toDate', label: 'To', type: 'date', minField: 'fromDate', required: true },
+      { key: 'days', label: 'Days', type: 'number', min: 0.01, required: true },
     ],
   },
   {
@@ -57,7 +57,7 @@ export default [
     ],
     fields: [
       { key: 'name', label: 'Name', type: 'text', required: true },
-      { key: 'maxDaysPerYear', label: 'Max days per year', type: 'number' },
+      { key: 'maxDaysPerYear', label: 'Max days per year', type: 'number', min: 0 },
       { key: 'carryForward', label: 'Carry forward to next year', type: 'checkbox' },
       { key: 'unpaid', label: 'Unpaid (leave without pay)', type: 'checkbox' },
       { key: 'allowNegative', label: 'Allow applying beyond the balance', type: 'checkbox' },
@@ -75,7 +75,7 @@ export default [
     fields: [
       { key: 'name', label: 'Name', type: 'text', required: true },
       { key: 'fromDate', label: 'From', type: 'date', required: true },
-      { key: 'toDate', label: 'To', type: 'date', required: true },
+      { key: 'toDate', label: 'To', type: 'date', minField: 'fromDate', required: true },
       {
         key: 'weeklyOffs', label: 'Weekly offs (e.g. SATURDAY,SUNDAY)', type: 'text',
         help: 'Holidays and weekly offs are skipped when counting leave days and salary working days.',

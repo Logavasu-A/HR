@@ -88,6 +88,10 @@ async function save() {
     error.value = 'The two new passwords do not match'
     return
   }
+  if (new TextEncoder().encode(newPassword.value).length > 72) {
+    error.value = 'The new password must be at most 72 UTF-8 bytes.'
+    return
+  }
   busy.value = true
   try {
     await changePassword(currentPassword.value, newPassword.value)
@@ -235,7 +239,7 @@ async function save() {
   flex-wrap: wrap;
   padding: 20px;
   margin-bottom: 16px;
-  background: linear-gradient(110deg, #f3f0ff, var(--panel) 55%, #ebfafc);
+  background: linear-gradient(110deg, var(--primary-tint), var(--panel) 55%, var(--primary-tint));
 }
 .account-identity { display: flex; align-items: center; gap: 14px; min-width: 0; overflow-wrap: anywhere; }
 .account-avatar { width: 52px; height: 52px; font-size: 18px; }
@@ -284,7 +288,7 @@ dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 }
 .password-toggle:hover { background: var(--primary-soft); }
 .password-submit { justify-content: flex-end; border-top: 1px solid var(--line); margin-top: var(--space-16); padding-top: 12px; }
-.session-progress { display: block; width: 100%; height: 8px; accent-color: #0891b2; }
+.session-progress { display: block; width: 100%; height: 8px; accent-color: var(--primary); }
 .session-details { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 18px; margin: 12px 0 0; }
 .session-details dd { margin: 0; }
 

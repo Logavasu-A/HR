@@ -14,8 +14,10 @@ const router = useRouter()
 const route = useRoute()
 const nav = ref(null)
 const search = ref(null)
+const railSearchButton = ref(null)
 const railSearch = ref(null)
 const railPanelOpen = ref(false)
+const railSearchTop = ref(0)
 let railPanelTrigger
 const preview = ref(null)
 const previewPanel = ref(null)
@@ -151,15 +153,11 @@ async function showPreview(event, module) {
   const trigger = event.currentTarget
   const anchor = trigger.getBoundingClientRect()
   const left = nav.value.getBoundingClientRect().right
+  const top = anchor.bottom + 4
   previewTrigger = trigger
-  preview.value = { ...module, pinned, left, top: Math.max(8, anchor.top - 4), pointerTop: anchor.height / 2 + 4 }
+  preview.value = { ...module, pinned, left, top }
   await nextTick()
   if (previewTrigger !== trigger || !previewPanel.value) return
-  const availableTop = window.innerHeight - previewPanel.value.offsetHeight - 8
-  preview.value.top = Math.max(8, Math.min(anchor.top - 4, availableTop))
-  preview.value.pointerTop = Math.max(12, Math.min(
-    anchor.top + anchor.height / 2 - preview.value.top, previewPanel.value.offsetHeight - 12,
-  ))
   if (pinned) {
     const panel = previewPanel.value
     const target = panel.querySelector('a[aria-current="page"]') || panel.querySelector('a')
@@ -223,6 +221,7 @@ async function focusSearch() {
   closePreview()
   if (rail.value) {
     if (!railPanelOpen.value) railPanelTrigger = document.activeElement
+    railSearchTop.value = (railSearchButton.value?.getBoundingClientRect().bottom ?? 0) + 4
     railPanelOpen.value = true
     await nextTick()
     railSearch.value?.focus()
@@ -313,7 +312,7 @@ defineExpose({ focusNavigation, clearSearch })
     </div>
 
     <div class="sidebar-search-area">
-      <button v-if="rail" type="button" class="sidebar-icon-button rail-button"
+      <button v-if="rail" ref="railSearchButton" type="button" class="sidebar-icon-button rail-button"
         aria-label="Search menu" aria-keyshortcuts="Control+k Meta+k" title="Search menu" @click="focusSearch">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
           aria-hidden="true" v-html="icons.search"></svg>
@@ -390,7 +389,7 @@ defineExpose({ focusNavigation, clearSearch })
   </aside>
   <Teleport to="body">
     <nav v-if="preview" :id="previewId" ref="previewPanel" class="rail-preview" :aria-label="preview.title + ' pages'"
-      :style="{ left: preview.left + 'px', top: preview.top + 'px', '--rail-preview-anchor': preview.pointerTop + 'px' }"
+      :style="{ left: preview.left + 'px', '--rail-preview-top': preview.top + 'px' }"
       @pointerenter="cancelPreviewClose" @pointerleave="schedulePreviewClose"
       @focusout="leavePreviewFocus" @keydown.esc.stop="closePreview(true)">
       <div class="rail-preview-surface">
@@ -415,7 +414,8 @@ defineExpose({ focusNavigation, clearSearch })
     </nav>
     <template v-if="rail && railPanelOpen">
       <div class="rail-nav-backdrop" aria-hidden="true" @click="closeRailPanel()"></div>
-      <nav class="rail-nav-panel" aria-label="Navigation search" @keydown.esc.stop="closeRailPanel()">
+      <nav class="rail-nav-panel" aria-label="Navigation search"
+        :style="{ '--rail-search-top': railSearchTop + 'px' }" @keydown.esc.stop="closeRailPanel()">
         <form class="sidebar-search" role="search" @submit.prevent="selectSearchResult">
           <input ref="railSearch" v-model="query" type="search" autocomplete="off" aria-label="Search menu"
             placeholder="Search menu" @keydown.esc="escapeSearch"/>
@@ -512,20 +512,22 @@ defineExpose({ focusNavigation, clearSearch })
 .sidebar-rail { display: grid; justify-items: center; gap: 4px; }
 .rail-preview {
   position: fixed; z-index: 26; width: min(21rem, calc(100vw - var(--sidebar-rail-width) - 12px));
+  top: var(--rail-preview-top);
   padding-left: 8px; color: var(--sb-text);
 }
 .rail-preview::before {
-  content: ''; position: absolute; z-index: -1; left: -17px;
-  top: calc(var(--rail-preview-anchor) - 18px); width: 26px; height: 36px;
+  content: ''; position: absolute; z-index: -1; left: -22px;
+  top: -16px; width: 32px; height: 36px;
 }
 .rail-preview::after {
-  content: ''; position: absolute; left: 4px; top: calc(var(--rail-preview-anchor) - 4px);
+  content: ''; position: absolute; left: 4px; top: 10px;
   width: 9px; height: 9px; transform: rotate(45deg); pointer-events: none;
   border-left: 1px solid var(--sb-active-border); border-bottom: 1px solid var(--sb-active-border);
   background: var(--sb-bg-mid);
 }
 .rail-preview-surface {
-  display: flex; flex-direction: column; max-height: calc(100dvh - 16px);
+  max-height: max(0px, calc(100dvh - var(--rail-preview-top) - 8px));
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--sb-border) transparent;
   padding: 10px; border: 1px solid var(--sb-active-border); border-radius: 13px;
   background: var(--sb-bg-mid); box-shadow: var(--shadow-menu);
 }
@@ -544,7 +546,6 @@ defineExpose({ focusNavigation, clearSearch })
 }
 .rail-preview-links {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; min-height: 0;
-  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--sb-border) transparent;
 }
 .rail-preview-links a {
   display: flex; align-items: center; gap: 7px; min-height: 41px; padding: 6px 8px;
@@ -585,9 +586,9 @@ defineExpose({ focusNavigation, clearSearch })
 .hr-sidebar :is(a, button):focus-visible { outline: 2px solid var(--sb-accent); outline-offset: -2px; }
 .rail-nav-backdrop { position: fixed; inset: 0; z-index: 23; }
 .rail-nav-panel {
-  position: fixed; z-index: 24; inset: var(--space-16) auto auto calc(var(--sidebar-rail-width) + var(--space-8));
+  position: fixed; z-index: 24; inset: var(--rail-search-top) auto auto calc(var(--sidebar-rail-width) + var(--space-8));
   width: min(17rem, calc(100% - var(--sidebar-rail-width) - var(--space-24)));
-  max-height: calc(100dvh - 2 * var(--space-16)); overflow-y: auto;
+  max-height: calc(100dvh - var(--rail-search-top) - var(--space-16)); overflow-y: auto;
   padding: var(--space-12); border: 1px solid var(--sb-border);
   border-radius: var(--radius); background: var(--sb-bg-mid); box-shadow: var(--shadow-menu);
 }

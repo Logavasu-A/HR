@@ -1,5 +1,7 @@
 package modules.performance.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.time.LocalDate;
 
 import shared.common.BaseEntity;
@@ -9,6 +11,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.AssertTrue;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -31,4 +34,10 @@ public class AppraisalCycle extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     private Status status = Status.PLANNED;
+
+    @JsonIgnore
+    @AssertTrue(message = "end date cannot be before the start date")
+    public boolean isDateRangeValid() {
+        return startDate == null || endDate == null || !endDate.isBefore(startDate);
+    }
 }

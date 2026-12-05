@@ -26,6 +26,7 @@ let latestLoad = 0
 
 const showForm = ref(false)
 const editingId = ref(null)
+const originalPhone = ref('')
 const form = ref({})
 const formError = ref('')
 const saving = ref(false)
@@ -181,6 +182,7 @@ async function loadOptions(fields) {
 async function openForm(row) {
   formError.value = ''
   editingId.value = row ? row.id : null
+  originalPhone.value = row?.phone ?? ''
   form.value = toForm(props.config.fields, row)
   showForm.value = true
   try {
@@ -228,14 +230,19 @@ async function runAction(action, row) {
   if (action.confirm && !window.confirm(action.confirm)) return
   let body = {}
   if (action.ask) {
-    const answer = window.prompt(action.ask.label, '')
+    const { label, key, required, number, min, max, integer } = action.ask
+    const answer = window.prompt(label, '')
     if (answer === null) return
-    if (action.ask.required && answer.trim() === '') return
-    body = { [action.ask.key]: action.ask.number ? Number(answer) : answer }
-    if (action.ask.number && Number.isNaN(body[action.ask.key])) {
-      error.value = 'Please enter a number'
+    if (required && answer.trim() === '') {
+      error.value = 'Enter a value to continue.'
       return
     }
+    const value = number ? Number(answer) : answer
+    if (number && (!Number.isFinite(value) || (integer && !Number.isInteger(value)) || value < min || value > max)) {
+      error.value = `Enter ${integer ? 'a whole number' : 'a number'} between ${min} and ${max}.`
+      return
+    }
+    body = { [key]: value }
   }
   error.value = ''
   try {
@@ -355,10 +362,12 @@ onMounted(load)
           <div v-else class="field" :class="{ wide: f.type === 'textarea' || f.type === 'multicheck', inline: f.type === 'checkbox' }">
             <label :id="f.type === 'multicheck' ? `crud-label-${f.key}` : undefined"
               :for="f.type === 'multicheck' ? undefined : `crud-field-${f.key}`">
-              {{ f.label }}<span v-if="f.required" class="req" aria-hidden="true"> *</span>
+              {{ f.label }}<span v-if="f.required || (!editingId && f.requiredOnCreate)" class="req" aria-hidden="true"> *</span>
             </label>
             <small v-if="f.help" :id="`crud-help-${f.key}`" class="control-note">{{ f.help }}</small>
             <FieldInput :id="`crud-field-${f.key}`" v-model="form[f.key]" :field="f" :options="refOptions[f.endpoint] || []"
+              :creating="!editingId" :min-date="f.minField ? form[f.minField] : undefined"
+              :original-phone="f.type === 'tel' ? originalPhone : undefined"
               :role="f.type === 'multicheck' ? 'group' : undefined"
               :aria-labelledby="f.type === 'multicheck' ? `crud-label-${f.key}` : undefined"
               :aria-describedby="f.help ? `crud-help-${f.key}` : undefined" />

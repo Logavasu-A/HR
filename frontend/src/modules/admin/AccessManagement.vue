@@ -1,9 +1,12 @@
 <script setup>
+import DatePicker from '@/shared/components/DatePicker.vue'
 import { computed, onMounted, ref } from 'vue'
 import { auth, can, grants } from '@/shared/auth'
 import api from '@/shared/api'
 import { errorMessage } from '@/shared/utils'
 import { resources, selfResources } from '@/modules'
+import PermissionTree from './PermissionTree.vue'
+import { actionLabel, buildPermissionTree } from './permissionHierarchy'
 
 const labels = {
   dashboard: 'Overview', core: 'Core HR', attendance: 'Attendance', leave: 'Leave',
@@ -52,12 +55,7 @@ const operations = computed(() => catalog.value.filter(permission =>
   !permission.startsWith('scope:') && !permission.endsWith('*')
   && (!permission.endsWith(':write') || permission.startsWith('employee-bank:'))
   && (!permission.endsWith(':approve') || ['leave:approve', 'expense:approve', 'sensitive:approve'].includes(permission))))
-const groups = computed(() => Object.entries(labels).map(([key, title]) => ({
-  key, title, operations: operations.value.filter(permission => permission.startsWith(key + ':')
-    && (!filter.value.trim() || `${title} ${permission}`.toLowerCase().includes(filter.value.trim().toLowerCase()))),
-})).filter(group => group.operations.length))
-const actionLabel = permission => ({ read: 'View', update: 'Edit', write: 'Edit', approve: 'Approve' }[permission.split(':')[1]]
-  || permission.split(':')[1].replace(/^./, letter => letter.toUpperCase()))
+const permissionTree = computed(() => buildPermissionTree(resources, labels, operations.value, filter.value))
 const viewingOwnAccess = computed(() => userId.value !== '' && userId.value === String(auth.user?.id))
 const userEditRestriction = computed(() => {
   if (viewingOwnAccess.value) return 'Another company administrator must change your access.'
@@ -188,6 +186,19 @@ function expandWildcard() {
 }
 
 const activeOverride = permission => userAccess.value?.overrides.find(row => row.permission === permission)
+const overrideChoice = permission => changes.value[permission] || activeOverride(permission)?.effect || 'INHERIT'
+const modulePermissions = key => operations.value.filter(permission => permission.startsWith(key + ':'))
+
+function allowModule(key) {
+  if (!editUser.value || busy.value) return
+  const next = { ...changes.value }
+  for (const permission of modulePermissions(key)) {
+    if (activeOverride(permission)?.effect === 'ALLOW') delete next[permission]
+    else next[permission] = 'ALLOW'
+  }
+  changes.value = next
+  confirming.value = false
+}
 
 function selectOverride(permission, effect) {
   const current = activeOverride(permission)?.effect || 'INHERIT'
@@ -221,6 +232,7 @@ async function loadHistory() {
 }
 
 function openTab(value) {
+  if (busy.value) return
   tab.value = value
   confirming.value = false
   filter.value = ''
@@ -304,7 +316,7 @@ onMounted(() => run(async () => {
     </header>
     <nav class="access-tabs" aria-label="Access management">
       <button v-for="[id, title] in tabs" :key="id" type="button" class="btn"
-        :aria-pressed="tab === id" @click="openTab(id)">{{ title }}</button>
+        :aria-pressed="tab === id" :disabled="busy" @click="openTab(id)">{{ title }}</button>
     </nav>
     <p v-if="error" class="access-message" role="alert">{{ error }}</p>
     <p v-if="notice" role="status">{{ notice }}</p>
@@ -312,13 +324,13 @@ onMounted(() => run(async () => {
     <section v-if="tab === 'roles'" class="card access-panel" aria-label="Role permissions">
       <div class="access-controls">
         <label>Role
-          <select v-model="roleId" @change="chooseRole">
+          <select v-model="roleId" :disabled="busy" @change="chooseRole">
             <option value="">New role</option>
             <option v-for="role in roles" :key="role.id" :value="String(role.id)">{{ role.name }}</option>
           </select>
         </label>
         <label v-if="!roleId && can('admin:create')">Start from a template
-          <select :value="''" @change="startRole($event.target.value, templates[$event.target.value] || [])">
+          <select :value="''" :disabled="busy" @change="startRole($event.target.value, templates[$event.target.value] || [])">
             <option value="">Choose a template</option>
             <option v-for="name in Object.keys(templates)" :key="name">{{ name }}</option>
           </select>
@@ -336,7 +348,7 @@ onMounted(() => run(async () => {
         </label>
       </div>
       <div v-if="roleId" class="access-controls">
-        <button v-if="can('admin:create')" type="button" class="btn small"
+        <button v-if="can('admin:create')" type="button" class="btn small" :disabled="busy"
           @click="startRole(roleName + ' copy', roleValues, roleDescription)">Copy as new role</button>
         <label>Compare with
           <select v-model="comparisonId">
@@ -350,18 +362,22 @@ onMounted(() => run(async () => {
         <span>This role has wildcard access.</span>
         <button type="button" class="btn small" :disabled="!editRole || busy" @click="expandWildcard">Convert to individual permissions</button>
       </div>
-      <label class="access-filter">Filter actions<input v-model="filter" type="search" placeholder="Module or permission" /></label>
-      <details v-for="group in groups" :key="group.key" open class="access-group">
-        <summary>{{ group.title }}</summary>
-        <div class="access-options">
-          <label v-for="permission in group.operations" :key="permission" class="access-chip">
+      <label class="access-filter">Filter actions<input v-model="filter" type="search" placeholder="Page, module, or action" /></label>
+      <p class="permission-note">Pages in the same module can share a permission. Changing a shared action updates every page that uses it.</p>
+      <p v-if="filter.trim() && !permissionTree.length" role="status">No matching pages or actions.</p>
+      <PermissionTree :nodes="permissionTree" :searching="Boolean(filter.trim())">
+        <template #actions="{ page }">
+          <div class="access-options">
+          <label v-for="permission in page.permissions" :key="permission" class="access-chip" :title="permission">
             <input type="checkbox" :checked="held(roleValues, permission)"
+              :aria-label="page.title + ' ' + actionLabel(permission)"
               :disabled="!editRole || busy || roleValues.includes('*')"
               @change="toggleRolePermission(permission, $event.target.checked)" />
             {{ actionLabel(permission) }}
           </label>
-        </div>
-      </details>
+          </div>
+        </template>
+      </PermissionTree>
       <div v-if="editRole" class="access-save">
         <template v-if="confirming">
           <p>{{ roleDelta.added.length }} grants added · {{ roleDelta.removed.length }} removed</p>
@@ -369,7 +385,7 @@ onMounted(() => run(async () => {
           <p v-if="roleDelta.added.length">Added: {{ roleDelta.added.join(', ') }}</p>
           <p v-if="roleDelta.removed.length">Removed: {{ roleDelta.removed.join(', ') }}</p>
           <label class="access-filter">Reason for sensitive grants<input v-model="roleReason" maxlength="300" /></label>
-          <button class="btn primary" type="button" :disabled="busy" @click="saveRole">Save role</button>
+          <button class="btn primary" type="button" :disabled="busy || !roleName.trim()" @click="saveRole">Save role</button>
         </template>
         <button v-else class="btn primary" type="button" :disabled="busy || !roleName.trim()" @click="confirming = true">Review role changes</button>
       </div>
@@ -390,12 +406,12 @@ onMounted(() => run(async () => {
           </select>
         </label>
         <label>Company user
-          <select v-model="userId" @change="chooseUser">
+          <select v-model="userId" :disabled="busy" @change="chooseUser">
             <option value="">Select a user</option>
             <option v-for="user in availableUsers" :key="user.id" :value="String(user.id)">{{ user.username }} · {{ user.role?.name }}</option>
           </select>
         </label>
-        <label v-if="userAccess">Filter actions<input v-model="filter" type="search" placeholder="Module or permission" /></label>
+        <label v-if="userAccess">Filter actions<input v-model="filter" type="search" placeholder="Page, module, or action" /></label>
       </div>
       <p v-if="loadingUser" role="status">Loading access…</p>
       <p v-else-if="!userAccess">Select a company user to view their effective access.</p>
@@ -424,34 +440,53 @@ onMounted(() => run(async () => {
             <li v-if="!visiblePages.length">No role-controlled workspace pages.</li>
           </ul>
         </details>
-        <details v-for="group in groups" :key="group.key" open class="access-group">
-          <summary>{{ group.title }}</summary>
-          <div v-for="permission in group.operations" :key="permission" class="access-row">
-            <div>
-              <strong>{{ actionLabel(permission) }}</strong>
-              <small>{{ effective(permission) ? 'Allowed' : 'Blocked' }} · {{ activeOverride(permission) ? 'User override' : 'Role and scope' }}</small>
-              <small v-if="activeOverride(permission)?.expires_at">Until {{ expiryLabel(activeOverride(permission).expires_at) }}</small>
+        <p class="permission-note">Pages can share a module permission. Allow entire module stages every action in that module, including actions hidden by the filter. The assigned record scope still applies.</p>
+        <p v-if="filter.trim() && !permissionTree.length" role="status">No matching pages or actions.</p>
+        <PermissionTree :nodes="permissionTree" :searching="Boolean(filter.trim())">
+          <template #module-actions="{ module }">
+            <button v-if="editUser" type="button" class="btn small tonal"
+              :aria-label="'Allow entire ' + module.title + ' module'"
+              :disabled="busy || modulePermissions(module.key).every(permission => overrideChoice(permission) === 'ALLOW')"
+              @click="allowModule(module.key)">Allow entire module</button>
+          </template>
+          <template #actions="{ page }">
+            <div class="permission-action-grid">
+              <div v-for="permission in page.permissions" :key="permission" class="permission-action">
+                <div class="permission-action-heading">
+                  <strong :title="permission">{{ actionLabel(permission) }}</strong>
+                  <span class="permission-status" :class="{ allowed: effective(permission) }">
+                    {{ effective(permission) ? 'Allowed' : 'Blocked' }}
+                  </span>
+                </div>
+                <select :aria-label="page.title + ' ' + actionLabel(permission)"
+                  :aria-describedby="userEditRestriction ? 'user-access-edit-restriction' : undefined"
+                  :value="overrideChoice(permission)"
+                  :disabled="!editUser || busy" @change="selectOverride(permission, $event.target.value)">
+                  <option value="INHERIT">Inherit role</option>
+                  <option value="ALLOW">Allow</option>
+                  <option value="DENY">Deny</option>
+                </select>
+                <small v-if="changes[permission]">Unsaved change</small>
+                <small v-else-if="activeOverride(permission)?.expires_at">
+                  Override until {{ expiryLabel(activeOverride(permission).expires_at) }}
+                </small>
+                <small v-else>{{ activeOverride(permission) ? 'User override' : 'Role and scope' }}</small>
+                <button v-if="editUser && activeOverride(permission) && !changes[permission]" type="button"
+                  class="btn small" :disabled="busy"
+                  @click="changes = { ...changes, [permission]: activeOverride(permission).effect }; confirming = false">
+                  Change expiry
+                </button>
+              </div>
             </div>
-            <select :aria-label="group.title + ' ' + actionLabel(permission)"
-              :aria-describedby="userEditRestriction ? 'user-access-edit-restriction' : undefined"
-              :value="changes[permission] || activeOverride(permission)?.effect || 'INHERIT'"
-              :disabled="!editUser || busy" @change="selectOverride(permission, $event.target.value)">
-              <option value="INHERIT">Inherit role</option><option value="ALLOW">Allow</option><option value="DENY">Deny</option>
-            </select>
-            <button v-if="editUser && activeOverride(permission) && !changes[permission]" type="button"
-              class="btn small" :disabled="busy"
-              @click="changes = { ...changes, [permission]: activeOverride(permission).effect }; confirming = false">
-              Change expiry
-            </button>
-          </div>
-        </details>
+          </template>
+        </PermissionTree>
         <div v-if="editUser && userDelta.length" class="access-save">
           <div class="access-controls">
             <label for="access-override-reason">Reason
               <input id="access-override-reason" v-model="reason" maxlength="300" required />
             </label>
             <label for="access-override-expiry">Expires at (optional)
-              <input id="access-override-expiry" v-model="expiry" type="datetime-local" />
+              <DatePicker id="access-override-expiry" v-model="expiry" type="datetime-local" />
             </label>
           </div>
           <template v-if="confirming">
@@ -537,4 +572,19 @@ onMounted(() => run(async () => {
   border-radius: var(--radius-sm); background: var(--page-bg); color: var(--text-2);
 }
 .access-page-list { list-style: none; margin: 0; }
+.permission-note { margin: 0 0 12px; color: var(--muted); font-size: .875rem; }
+.permission-action-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: 8px;
+}
+.permission-action {
+  display: grid; align-content: start; gap: 6px; min-inline-size: 0; padding: 8px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--page-bg);
+}
+.permission-action-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
+.permission-action small { color: var(--muted); }
+.permission-action .btn { justify-self: start; }
+.permission-status {
+  padding: 2px 6px; border-radius: 1rem; font-size: .75rem; color: var(--idle-text); background: var(--idle-bg);
+}
+.permission-status.allowed { color: var(--ok-text); background: var(--ok-bg); }
 </style>

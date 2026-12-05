@@ -36,16 +36,20 @@ public class CompanyOnboarding {
     private final SecureRandom random = new SecureRandom();
 
     public record CompanyDetails(@NotBlank @Size(max = 160) String name,
-                                 @Pattern(regexp = "[a-z0-9][a-z0-9-]{1,39}") String code,
+                                 @Pattern(regexp = "[A-Z0-9][A-Z0-9-]{1,39}") String code,
                                  @NotBlank @Email @Size(max = 254) String contactEmail,
                                  @NotBlank @Size(max = 80) String timezone,
-                                 @NotBlank @Pattern(regexp = "[A-Z]{3}") String currency) {}
+                                 @NotBlank @Pattern(regexp = "[A-Z]{3}") String currency) {
+        public CompanyDetails {
+            if (code != null) code = code.toUpperCase(Locale.ROOT);
+        }
+    }
     public record Invitation(UUID id, UUID companyId, String recipient, String secret) {}
 
     @Transactional
     public Invitation create(CompanyDetails details, String adminEmail, String actor) {
         validateLocale(details);
-        String base = details.code() == null ? generatedCode(details.name()) : details.code();
+        String base = details.code() == null ? generatedCode(details.name()).toUpperCase(Locale.ROOT) : details.code();
         UUID companyId;
         int attempt = 1;
         while (true) {

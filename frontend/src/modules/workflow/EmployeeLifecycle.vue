@@ -1,4 +1,5 @@
 <script setup>
+import DatePicker from '@/shared/components/DatePicker.vue'
 import { computed, onMounted, ref } from 'vue'
 import api from '@/shared/api'
 import { can } from '@/shared/auth'
@@ -95,7 +96,7 @@ onMounted(() => run(async () => {
         <label>Workflow
           <select v-model="draft.kind"><option value="ONBOARDING">Onboarding</option><option value="OFFBOARDING">Offboarding</option></select>
         </label>
-        <label>Effective date<input v-model="draft.effectiveDate" type="date" required /></label>
+        <label>Effective date<DatePicker v-model="draft.effectiveDate" type="date" required /></label>
         <button class="btn primary" :disabled="busy">Create checklist</button>
       </form>
     </section>

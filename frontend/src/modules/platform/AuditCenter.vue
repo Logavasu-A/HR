@@ -1,4 +1,5 @@
 <script setup>
+import DatePicker from '@/shared/components/DatePicker.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { pretty } from '@/shared/utils'
@@ -163,8 +164,8 @@ onBeforeUnmount(() => {
           <option value="DENIED">Denied</option><option value="FAILED">Failed</option>
         </select>
       </div>
-      <div class="field"><label for="audit-from">From</label><input id="audit-from" v-model="filters.from" type="date" /></div>
-      <div class="field"><label for="audit-through">Through</label><input id="audit-through" v-model="filters.until" type="date" /></div>
+      <div class="field"><label for="audit-from">From</label><DatePicker id="audit-from" v-model="filters.from" type="date" /></div>
+      <div class="field"><label for="audit-through">Through</label><DatePicker id="audit-through" v-model="filters.until" type="date" /></div>
       <div class="audit-actions">
         <button class="btn primary" :disabled="loading">Apply filters</button>
         <button class="btn" type="button" :disabled="loading" @click="reset">Reset</button>
@@ -180,7 +181,7 @@ onBeforeUnmount(() => {
         <button class="btn small" type="button" @click="reset">Reset filters</button>
       </PlatformState>
       <div v-else class="audit-scroll table-wrapper" tabindex="0" role="region" aria-label="Scrollable audit event table">
-        <table class="data-table responsive-table data-table--records" role="table">
+        <table class="data-table responsive-table data-table--records actions-in-flow" role="table">
           <thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Actor</th>
             <th scope="col">Company</th><th scope="col">Outcome</th><th scope="col" class="actions-col">Actions</th></tr></thead>
           <tbody role="rowgroup">
@@ -252,8 +253,7 @@ onBeforeUnmount(() => {
 }
 .audit-scroll th { white-space: nowrap !important; }
 .audit-scroll td[data-label="Outcome"] { width: 7.5rem; }
-.audit-scroll th.actions-col,
-.audit-scroll td.actions { position: static !important; width: 7.5rem; }
+.audit-scroll th.actions-col { width: 7.5rem; }
 .audit-center { container-type: inline-size; }
 .audit-header, .audit-actions, .audit-pagination { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .audit-header { justify-content: space-between; margin-bottom: 16px; }

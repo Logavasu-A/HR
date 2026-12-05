@@ -16,7 +16,7 @@ export default [
     fields: [
       { key: 'leaveType', label: 'Leave type', type: 'ref', endpoint: '/me/leave-types', required: true },
       { key: 'fromDate', label: 'From', type: 'date', required: true },
-      { key: 'toDate', label: 'To', type: 'date', required: true },
+      { key: 'toDate', label: 'To', type: 'date', minField: 'fromDate', required: true },
       { key: 'halfDay', label: 'Half day', type: 'checkbox' },
       { key: 'reason', label: 'Reason', type: 'textarea' },
     ],
@@ -70,7 +70,7 @@ export default [
       {
         label: 'Update progress', path: (r) => `/me/goals/${r.id}/progress`,
         show: (r) => r.status !== 'DROPPED',
-        ask: { label: 'Progress so far, 0 to 100', key: 'progress', number: true, required: true },
+        ask: { label: 'Progress so far, 0 to 100', key: 'progress', number: true, required: true, min: 0, max: 100, integer: true },
       },
     ],
   },
@@ -90,7 +90,7 @@ export default [
       {
         label: 'Rate myself', path: (r) => `/me/appraisals/${r.id}/self-rating`,
         show: (r) => r.status !== 'FINALIZED',
-        ask: { label: 'Your rating, 1 to 5', key: 'selfRating', number: true, required: true },
+        ask: { label: 'Your rating, 1 to 5', key: 'selfRating', number: true, required: true, min: 1, max: 5 },
       },
     ],
   },

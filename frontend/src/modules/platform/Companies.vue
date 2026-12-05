@@ -37,15 +37,16 @@ const choices = computed(() => ({
 const codePreview = computed(() => {
   const name = form.value?.name
   if (!name) return ''
-  const words = name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().match(/[a-z0-9]+/g) ?? []
-  if (!words.length) return 'co'
+  const words = (name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().match(/[a-z0-9]+/g) ?? [])
+    .map(word => word.toUpperCase())
+  if (!words.length) return 'CO'
   if (words.length > 1) return words.slice(0, 6).map(word => word[0]).join('')
   return words[0].length === 1 ? words[0] + '1' : words[0].slice(0, 4)
 })
 
 const fields = [
   { key: 'name', label: 'Company name', max: 160 },
-  { key: 'code', label: 'Company code', max: 40, pattern: '[a-z0-9][a-z0-9\\-]{1,39}' },
+  { key: 'code', label: 'Company code', max: 40 },
   { key: 'contactEmail', label: 'Contact email', type: 'email', max: 254 },
   { key: 'timezone', label: 'Time zone', placeholder: 'Search time zones' },
   { key: 'currency', label: 'Currency', placeholder: 'Search currency names or codes' },
@@ -225,7 +226,7 @@ function add() {
 function edit() {
   const company = selection.value
   form.value = {
-    name: company.name, code: company.code, contactEmail: company.contact_email || '',
+    name: company.name, code: company.code.toUpperCase(), contactEmail: company.contact_email || '',
     timezone: company.timezone, currency: company.currency,
   }
 }
@@ -329,8 +330,10 @@ onMounted(start)
                 <input id="code" :value="codePreview" placeholder="Short code generated automatically" aria-describedby="generated-code-hint" readonly />
                 <small id="generated-code-hint" class="muted">If the short code is taken, a number is added.</small>
               </template>
+              <input v-else-if="field.key === 'code'" id="code" :value="form.code" pattern="[A-Z0-9][A-Z0-9\-]{1,39}"
+                :maxlength="field.max" @input="form.code = $event.target.value = $event.target.value.toUpperCase()" required />
               <input v-else :id="field.key" v-model.trim="form[field.key]" :type="field.type || 'text'"
-                :pattern="field.pattern" :maxlength="field.max" required />
+                :maxlength="field.max" required />
             </div>
             <div v-if="!selection" class="field">
               <label for="admin-email">First admin’s email</label>
@@ -427,7 +430,7 @@ onMounted(start)
             <button v-if="search || status || sort !== 'newest'" class="btn" type="button" :disabled="busy" @click="clearFilters">Clear</button>
           </form>
           <div class="table-wrapper owner-table-wrap" tabindex="0" role="region" aria-label="Companies table">
-            <table class="data-table responsive-table company-directory-table" role="table">
+            <table class="data-table responsive-table company-directory-table actions-in-flow" role="table">
               <thead>
                 <tr>
                   <th scope="col" class="company-col">Company</th>
@@ -598,18 +601,11 @@ onMounted(start)
 .owner-currency { width: 7rem; }
 .owner-timezone { width: 10rem; }
 .owner-status { width: 8.5rem; }
-.company-directory-table th,
-.company-directory-table td,
-.activity-table th,
-.activity-table td {
-  text-align: center !important;
-  vertical-align: middle !important;
+.company-directory-table .actions-col { width: 16rem; }
+@media (min-width: 768px) {
+  .company-directory-table :is(th, td):not(.company-col), .activity-table :is(th, td) { text-align: center; }
+  .company-directory-table :is(th, td).company-col { text-align: start; }
 }
-.company-directory-table :is(th, td).company-col { text-align: start !important; }
-.company-directory-table th,
-.activity-table th { white-space: nowrap !important; }
-.company-directory-table th.actions-col,
-.company-directory-table td.actions { position: static !important; text-align: center !important; width: 16rem; }
 .company-row-actions { display: flex; flex-wrap: nowrap; justify-content: center; gap: 8px; min-width: 0; }
 .company-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .company-avatar {

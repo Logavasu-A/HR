@@ -264,8 +264,8 @@ onMounted(load)
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #6366F1, #4F46E5);
-  color: #FFFFFF;
+  background: linear-gradient(135deg, var(--primary), var(--primary-hover));
+  color: var(--card-bg);
   font-size: 11px;
   font-weight: 700;
   display: grid;
@@ -290,7 +290,7 @@ onMounted(load)
   font-size: 11px;
   font-family: monospace;
   color: var(--muted);
-  background: #F4F4F5;
+  background: var(--table-head-bg);
   padding: 1px 5px;
   border-radius: 4px;
   width: fit-content;
@@ -324,17 +324,17 @@ onMounted(load)
 }
 
 .count-badge--leave {
-  background: rgba(139, 92, 246, 0.12);
-  color: #7C3AED;
+  background: var(--primary-tint);
+  color: var(--primary-tint-text);
 }
 
 .count-badge--wfh {
-  background: var(--secondary-soft);
-  color: #0891B2;
+  background: var(--primary-tint-2);
+  color: var(--primary-tint-text);
 }
 
 .count-badge--zero {
-  color: #A1A1AA;
+  color: var(--text-muted);
   background: transparent;
   font-weight: 400;
 }

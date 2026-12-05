@@ -150,7 +150,7 @@ onMounted(() => run(async () => {
           </div>
         </div>
         <div class="table-card"><div class="access-table table-wrapper" tabindex="0" role="region" aria-label="Platform accounts">
-          <table class="data-table responsive-table data-table--records" role="table">
+          <table class="data-table responsive-table data-table--records actions-in-flow" role="table">
             <thead><tr><th scope="col">Account</th><th scope="col">Status</th><th scope="col">Role</th><th scope="col" class="actions-col">Actions</th></tr></thead>
             <tbody role="rowgroup">
               <tr v-for="account in filteredAccounts" :key="account.id" role="row">
@@ -238,8 +238,7 @@ onMounted(() => run(async () => {
 }
 .access-table th { white-space: nowrap !important; }
 .access-table td[data-label="Status"] { width: 8rem; }
-.access-table th.actions-col,
-.access-table td.actions { position: static !important; width: 9.5rem; }
+.access-table th.actions-col { width: 9.5rem; }
 .access-card { padding: var(--platform-card-padding); margin-bottom: var(--space-16); }
 .access-card h2 { margin: 0 0 12px; }
 .access-table-heading { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }

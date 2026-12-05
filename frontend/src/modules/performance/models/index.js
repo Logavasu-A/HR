@@ -14,9 +14,9 @@ export default [
     fields: [
       employeeField,
       { key: 'cycle', label: 'Appraisal cycle', type: 'ref', endpoint: '/performance/cycles', required: true },
-      { key: 'selfRating', label: 'Self rating (1-5)', type: 'number' },
+      { key: 'selfRating', label: 'Self rating (1-5)', type: 'number', min: 1, max: 5 },
       {
-        key: 'managerRating', label: 'Manager rating (1-5)', type: 'number',
+        key: 'managerRating', label: 'Manager rating (1-5)', type: 'number', min: 1, max: 5,
         help: 'Final score = 70% manager rating + 30% goal achievement in the cycle.',
       },
       { key: 'feedback', label: 'Feedback', type: 'textarea' },
@@ -42,8 +42,8 @@ export default [
       employeeField,
       { key: 'title', label: 'Goal', type: 'text', required: true },
       { key: 'cycle', label: 'Appraisal cycle', type: 'ref', endpoint: '/performance/cycles' },
-      { key: 'weightage', label: 'Weightage %', type: 'number' },
-      { key: 'progress', label: 'Progress %', type: 'number', default: 0 },
+      { key: 'weightage', label: 'Weightage %', type: 'number', min: 0, max: 100 },
+      { key: 'progress', label: 'Progress %', type: 'number', min: 0, max: 100, step: 1, default: 0 },
       { key: 'status', label: 'Status', type: 'select', required: true, default: 'OPEN', options: opts('OPEN', 'IN_PROGRESS', 'COMPLETED', 'DROPPED') },
       { key: 'description', label: 'Description', type: 'textarea' },
     ],
@@ -59,7 +59,7 @@ export default [
     fields: [
       { key: 'name', label: 'Name', type: 'text', required: true },
       { key: 'startDate', label: 'Start date', type: 'date' },
-      { key: 'endDate', label: 'End date', type: 'date' },
+      { key: 'endDate', label: 'End date', type: 'date', minField: 'startDate' },
       { key: 'status', label: 'Status', type: 'select', required: true, default: 'PLANNED', options: opts('PLANNED', 'IN_PROGRESS', 'COMPLETED') },
     ],
   },

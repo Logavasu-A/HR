@@ -30,6 +30,6 @@ export const expenseLines = (typeEndpoint) => ({
     { key: 'expenseType', label: 'Type', type: 'ref', endpoint: typeEndpoint },
     { key: 'expenseDate', label: 'Date', type: 'date' },
     { key: 'description', label: 'Description', type: 'text' },
-    { key: 'amount', label: 'Amount', type: 'number', required: true },
+    { key: 'amount', label: 'Amount', type: 'number', min: 0.01, required: true },
   ],
 })

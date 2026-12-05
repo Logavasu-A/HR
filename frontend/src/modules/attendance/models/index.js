@@ -38,7 +38,7 @@ export default [
       { key: 'name', label: 'Name', type: 'text', required: true },
       { key: 'startTime', label: 'Start time', type: 'time' },
       { key: 'endTime', label: 'End time', type: 'time' },
-      { key: 'graceMinutes', label: 'Grace period (minutes)', type: 'number' },
+      { key: 'graceMinutes', label: 'Grace period (minutes)', type: 'number', min: 0, step: 1 },
     ],
   },
 ]

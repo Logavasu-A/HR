@@ -1,4 +1,5 @@
 <script setup>
+import DatePicker from '@/shared/components/DatePicker.vue'
 import { computed, onMounted, ref } from 'vue'
 import api from '@/shared/api'
 import { errorMessage, pretty } from '@/shared/utils'
@@ -126,7 +127,7 @@ onMounted(() => run(load))
       <h2>Reminder</h2>
       <p v-if="inbox.reminders.length">Scheduled for {{ dateLabel(inbox.reminders[0].due_at) }}.</p>
       <form class="workflow-fields" @submit.prevent="scheduleReminder">
-        <label>Remind me at<input v-model="reminder" type="datetime-local" required /></label>
+        <label>Remind me at<DatePicker v-model="reminder" type="datetime-local" required /></label>
         <button class="btn" :disabled="busy">Schedule in-app reminder</button>
       </form>
     </section>
@@ -144,7 +145,7 @@ onMounted(() => run(load))
             <option v-for="user in delegations.candidates" :key="user.id" :value="String(user.id)">{{ user.username }}</option>
           </select>
         </label>
-        <label>Expires at<input v-model="draft.expiresAt" type="datetime-local" required /></label>
+        <label>Expires at<DatePicker v-model="draft.expiresAt" type="datetime-local" required /></label>
         <label>Reason<input v-model="draft.reason" maxlength="300" required /></label>
         <button class="btn primary" :disabled="busy">Delegate approvals</button>
       </form>

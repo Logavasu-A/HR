@@ -33,7 +33,7 @@ export default [
     fields: [
       employeeField,
       { key: 'advanceDate', label: 'Date', type: 'date', required: true },
-      { key: 'amount', label: 'Amount', type: 'number', required: true },
+      { key: 'amount', label: 'Amount', type: 'number', min: 0.01, required: true },
       { key: 'purpose', label: 'Purpose', type: 'text' },
     ],
     actions: [

@@ -1,5 +1,7 @@
 package modules.auth.controller;
 
+import shared.security.PasswordPolicy;
+
 import modules.auth.model.ChangePasswordRequest;
 import modules.auth.model.LoginRequest;
 
@@ -149,9 +151,7 @@ public class AuthController {
         if (req.currentPassword() == null || !encoder.matches(req.currentPassword(), user.getPasswordHash())) {
             throw ApiException.badRequest("Current password is wrong");
         }
-        if (req.newPassword() == null || req.newPassword().length() < 8) {
-            throw ApiException.badRequest("New password must be at least 8 characters");
-        }
+        PasswordPolicy.validateCompanyUserPassword(req.newPassword());
         user.setPasswordHash(encoder.encode(req.newPassword()));
         users.save(user);
     }

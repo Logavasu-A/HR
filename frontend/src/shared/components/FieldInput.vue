@@ -1,10 +1,14 @@
 <script setup>
 import { computed, ref, useId } from 'vue'
 import { refLabel } from '@/shared/utils'
+import DatePicker from './DatePicker.vue'
 
 const props = defineProps({
   field: { type: Object, required: true },
   modelValue: { default: '' },
+  creating: Boolean,
+  minDate: String,
+  originalPhone: String,
   // records for type 'ref', strings for type 'multicheck'
   options: { type: Array, default: () => [] },
 })
@@ -18,9 +22,9 @@ const firstHelpOption = computed(() => props.options.find(hasOptionHelp))
 const inputType = computed(() => {
   switch (props.field.type) {
     case 'number': return 'number'
-    case 'date': return 'date'
+    case 'email': return 'email'
+    case 'tel': return 'tel'
     case 'time': return 'time'
-    case 'datetime': return 'datetime-local'
     case 'password': return showPassword.value ? 'text' : 'password'
     default: return 'text'
   }
@@ -28,6 +32,19 @@ const inputType = computed(() => {
 
 function set(value) {
   emit('update:modelValue', value)
+}
+
+function updateInput(event) {
+  const input = event.target
+  if (props.field.type === 'tel') input.value = input.value.replace(/[^0-9]/g, '')
+  set(input.value)
+}
+
+function updatePassword(event) {
+  const input = event.target
+  input.setCustomValidity(new TextEncoder().encode(input.value).length > 72
+    ? 'Password must be at most 72 UTF-8 bytes.' : '')
+  set(input.value)
 }
 
 function setRef(value) {
@@ -58,6 +75,10 @@ function toggle(option) {
 
   <input v-else-if="field.type === 'checkbox'" type="checkbox" class="check" :checked="modelValue === true" @change="set($event.target.checked)" />
 
+  <DatePicker v-else-if="field.type === 'date' || field.type === 'datetime'" :model-value="modelValue"
+    :type="field.type === 'datetime' ? 'datetime-local' : 'date'" :required="field.required"
+    :min="minDate" @update:model-value="set" />
+
   <div v-else-if="field.type === 'multicheck'" class="checks">
     <template v-for="o in options" :key="o">
       <small v-if="o === firstHelpOption" :id="optionHelpId" class="control-note">{{ field.optionHelp.text }}</small>
@@ -73,10 +94,12 @@ function toggle(option) {
     <input
       :type="showPassword ? 'text' : 'password'"
       :value="modelValue"
-      :required="field.required"
+      :required="field.required || (creating && field.requiredOnCreate)"
+      minlength="8"
+      maxlength="72"
       autocomplete="new-password"
       placeholder="••••••••"
-      @input="set($event.target.value)"
+      @input="updatePassword"
     />
     <button
       type="button"
@@ -100,8 +123,14 @@ function toggle(option) {
     :type="inputType"
     :value="modelValue"
     :required="field.required"
-    :step="field.type === 'number' ? 'any' : undefined"
-    :autocomplete="field.type === 'password' ? 'new-password' : 'off'"
-    @input="set($event.target.value)"
+    :min="field.min"
+    :max="field.max"
+    :maxlength="field.maxLength"
+    :step="field.type === 'number' ? field.step ?? 'any' : undefined"
+    :inputmode="field.type === 'tel' ? 'numeric' : undefined"
+    :pattern="field.type === 'tel' && modelValue !== originalPhone ? '[0-9]{10}' : undefined"
+    :title="field.type === 'tel' ? 'Enter exactly 10 digits' : undefined"
+    :autocomplete="field.type === 'tel' || field.type === 'email' ? field.type : 'off'"
+    @input="updateInput"
   />
 </template>

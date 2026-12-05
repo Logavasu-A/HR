@@ -349,33 +349,15 @@ table tbody tr:has(.action-menu-btn.open),
   display: flex;
   flex-direction: column;
   gap: 2px;
-}
-
-.action-menu-pop--bottom {
   transform-origin: top right;
   animation: action-pop-down 0.15s cubic-bezier(0.16, 1, 0.3, 1);
 }
-
-.action-menu-pop--top {
-  transform-origin: bottom right;
-  animation: action-pop-up 0.15s cubic-bezier(0.16, 1, 0.3, 1);
-}
+.action-menu-pop > * { flex-shrink: 0; }
 
 @keyframes action-pop-down {
   from {
     opacity: 0;
     transform: translateY(-5px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes action-pop-up {
-  from {
-    opacity: 0;
-    transform: translateY(5px) scale(0.96);
   }
   to {
     opacity: 1;
@@ -664,13 +646,13 @@ table.lines input[type="number"] {
 @media (min-width: 768px) {
   .table-mobile-controls { display: none; }
   .table-card:has(.table-date) { --table-narrow-inline-padding: .375rem; }
-  .responsive-table th.actions-col,
-  .responsive-table td.actions {
+  .responsive-table:not(.actions-in-flow) th.actions-col,
+  .responsive-table:not(.actions-in-flow) td.actions {
     position: sticky;
     inset-inline-end: 0;
   }
-  .responsive-table th.actions-col { z-index: 11; }
-  .responsive-table td.actions { z-index: 1; background-color: inherit; }
+  .responsive-table:not(.actions-in-flow) th.actions-col { z-index: 11; }
+  .responsive-table:not(.actions-in-flow) td.actions { z-index: 1; background-color: inherit; }
 
   @container (width < 48rem) {
     .responsive-table:not(.lines, .company-directory-table) {

@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import shared.common.CrudController;
 import shared.common.ApiException;
+import shared.common.PhoneNumbers;
 import modules.employee.model.Employee;
 import modules.employee.service.EmployeeService;
 import modules.notifications.service.NotificationService;
@@ -61,6 +62,7 @@ public class RecruitmentControllers {
 
         @Override
         protected JobApplicant doCreate(JobApplicant body) {
+            PhoneNumbers.validateChange(null, body.getPhone());
             if (body.getAppliedOn() == null) {
                 body.setAppliedOn(LocalDate.now());
             }
@@ -68,6 +70,12 @@ public class RecruitmentControllers {
                 body.setStatus(JobApplicant.Status.APPLIED);
             }
             return repo.save(body);
+        }
+
+        @Override
+        protected JobApplicant doUpdate(JobApplicant existing, JobApplicant body) {
+            PhoneNumbers.validateChange(existing.getPhone(), body.getPhone());
+            return super.doUpdate(existing, body);
         }
 
         /** Turns the applicant into an employee record and marks the applicant as hired. */

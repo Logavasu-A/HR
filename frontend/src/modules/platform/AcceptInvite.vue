@@ -16,6 +16,10 @@ async function accept() {
     error.value = 'Passwords must match.'
     return
   }
+  if (new TextEncoder().encode(password.value).length > 72) {
+    error.value = 'The password must be at most 72 UTF-8 bytes.'
+    return
+  }
   busy.value = true
   try {
     const response = await fetch('/api/auth/accept-admin-invite', {

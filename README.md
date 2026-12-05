@@ -116,7 +116,7 @@ sequenceDiagram
 | **Backend Language** | Java | **Java 21 (LTS)** |
 | **Framework** | Spring Boot | **v3.5.6** (Web, Security, Data JPA, Validation, Mail) |
 | **Database Engine** | PostgreSQL | **PostgreSQL 18.7** with Row-Level Security (RLS) |
-| **Database Migrations** | Flyway | Versioned migrations in `backend/src/resources/db/migration/` (`V1`–`V13`) |
+| **Database Migrations** | Flyway | Versioned migrations in `backend/src/resources/db/migration/` (`V1`–`V14`) |
 | **Security & Auth** | JJWT & Spring Security | **Dual HMAC-SHA256 JWTs**, BCrypt password hashing |
 | **Frontend Framework** | Vue 3 | **v3.5.13** (Composition API, `<script setup>`) |
 | **Bundler & Tooling** | Vite | **v6.4.6** |
@@ -137,6 +137,8 @@ The local application uses one PostgreSQL database named `hrms`.
 
 The local isolation profile connects as `hrms_isolation_app` and validates the database schema at startup. It has Flyway disabled because it expects an already provisioned database with the RLS policies and restricted role in place. A database that already has the current schema can start directly.
 
+See the [database handover guide](docs/database.md) for the schema diagram, table ownership, and a read-only check that compares recorded migrations with the live local schema.
+
 ### Local database maintenance
 
 Run the scripts in [backend/sql](backend/sql) with `psql` as a local database administrator. Back up `hrms` before a one-time schema upgrade. For an existing consolidated local database, apply only the steps it still needs, in order.
@@ -148,6 +150,7 @@ Run the scripts in [backend/sql](backend/sql) with `psql` as a local database ad
 | 3 | [Harden workflows](backend/sql/harden-local-workflows.sql) | V12 integrity constraints, approval inbox indexes, and column-level write permissions. Run once. |
 | 4 | [Index HRMS lookups](backend/sql/index-local-hrms-lookups.sql) | Supporting indexes for foreign keys and frequently used tenant queries. Safe to rerun. |
 | 5 | [Index workflow queries](backend/sql/index-local-workflow-queries.sql) | V13 advance, platform activity, and access-review indexes, plus the local financial session lookup index. Safe to rerun. |
+| 6 | [Uppercase company codes](backend/sql/uppercase-local-company-codes.sql) | V14 converts existing company codes to uppercase and enforces uppercase storage. Sign-in accepts either case. Run once. |
 
 For example, run the latest indexing script from the repository root.
 
@@ -254,7 +257,7 @@ hr/
 │       │   └── tenancy/                       # TenantDatabaseScope, CompanyTenancy
 │       └── resources/
 │           ├── application.yml                # Default Spring configuration
-│           └── db/migration/                  # Flyway SQL migrations (V1 to V13)
+│           └── db/migration/                  # Flyway SQL migrations (V1 to V14)
 │
 └── frontend/
     ├── package.json                           # Dependencies (Vue 3, Vite, Axios, Chart.js)

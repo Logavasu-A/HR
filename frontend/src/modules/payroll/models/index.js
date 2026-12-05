@@ -12,7 +12,7 @@ export default [
     fields: [
       employeeField,
       { key: 'structure', label: 'Salary structure', type: 'ref', endpoint: '/payroll/structures', required: true },
-      { key: 'baseAmount', label: 'Monthly base salary', type: 'number', required: true },
+      { key: 'baseAmount', label: 'Monthly base salary', type: 'number', min: 0, required: true },
       { key: 'fromDate', label: 'From date', type: 'date', required: true },
     ],
   },

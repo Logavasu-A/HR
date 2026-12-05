@@ -1,4 +1,5 @@
 <script setup>
+import DatePicker from '@/shared/components/DatePicker.vue'
 import { computed, ref, watch } from 'vue'
 import api from '@/shared/api'
 import { can } from '@/shared/auth'
@@ -97,8 +98,8 @@ function csv() {
           </select>
         </label>
         <template v-if="report === 'attendance'">
-          <label>From<input v-model="from" type="date" required /></label>
-          <label>To<input v-model="to" type="date" :min="from" required /></label>
+          <label>From<DatePicker v-model="from" type="date" required /></label>
+          <label>To<DatePicker v-model="to" type="date" :min="from" required /></label>
         </template>
         <template v-else-if="report === 'leave'">
           <label>Find employee<input v-model="employeeSearch" type="search" @change="loadEmployees(employeeSearch)" /></label>
@@ -107,7 +108,7 @@ function csv() {
               <option v-for="employee in employees" :key="employee.id" :value="String(employee.id)">{{ employee.name }} · {{ employee.employee_code }}</option>
             </select>
           </label>
-          <label>As of<input v-model="date" type="date" required /></label>
+          <label>As of<DatePicker v-model="date" type="date" required /></label>
         </template>
         <label v-else-if="report === 'core'">Employment status
           <select v-model="status"><option value="all">All statuses</option>
