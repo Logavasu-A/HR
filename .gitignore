@@ -11,8 +11,11 @@
 /backend/application-local.properties.*
 !/backend/application-local.properties.example
 /backend/src/resources/application-local.properties
+/backend/src/resources/application-local.properties.*
+!/backend/src/resources/application-local.properties.example
 /backend/.local/*
 !/backend/.local/.gitkeep
+/frontend/.local/
 .env
 .env.*
 !.env.example
@@ -30,6 +33,7 @@ pgpass.conf
 /frontend/coverage/
 /frontend/playwright-report/
 /frontend/test-results/
+/frontend/playwright/.cache/
 
 # Local database exports
 *.dump

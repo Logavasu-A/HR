@@ -164,7 +164,13 @@ The two indexing scripts refresh planner statistics. They run separately from Fl
 
 Open **Administration → Access management** from a company workspace. Role permissions are the default. A user-specific Deny takes priority, then Allow, then the role default. The backend resolves access for each authenticated request. Existing `:write` grants remain compatible with Create, Edit, and Delete. The role editor allows conversion to individual grants.
 
-The **User access** tab shows effective access and a workspace page preview. Overrides require a reason and can expire. Role scopes can limit supported records to a department, branch, direct reports, or the employee. Sensitive grants and sensitive role assignments enter **Access review**, where a different administrator must approve them. Reviewers need company administration access and the explicit `sensitive:approve` permission. A company without eligible reviewers needs reviewer provisioning through its database administrator before it can complete sensitive approvals. Company permissions do not grant platform roles.
+**Role permissions** and **User access** use a collapsible tree that follows the workspace navigation. For example, **Core HR → Organization → Departments** shows View, Create, Edit, and Delete. **Overview → Dashboard** shows View. Search by page, module, or action to find a control. When pages share a module permission, editing it from either page updates the same permission.
+
+1. In **User access**, select a company user. Use **Workspace page preview** to see which pages their access exposes.
+2. Set individual actions to **Inherit role**, **Allow**, or **Deny**. To stage Allow for every action in one module, expand it and click **Allow entire module**. This includes actions hidden by the search filter.
+3. Enter a reason and, if needed, an expiry for the overrides. Click **Review access changes**, check the selected actions, then click **Submit access changes**.
+
+The assigned record scope still applies. Supported scopes include department, branch, direct reports, and self. Sensitive grants and role assignments enter **Access review**, where a different administrator must approve them. Reviewers need the applicable company administration access and the explicit `sensitive:approve` permission. Company access and platform roles are managed separately.
 
 ### Onboarding and company workflows
 
@@ -319,7 +325,7 @@ Open the frontend at `http://localhost:5173`. If port `5173` or `8081` is alread
 
 ### Local files and Git
 
-`backend/.local/.gitkeep` keeps the local settings directory in Git. Store runtime secrets and database dumps in that directory. Git also ignores `backend/application-local.properties`, local frontend environment files, installed dependencies, build output, and logs. Keep example config files free of real credentials.
+`backend/.local/.gitkeep` keeps the local settings directory in Git. Store runtime secrets and database dumps in `backend/.local/` and frontend scratch files in `frontend/.local/`. Git also ignores local application properties, frontend environment files, installed dependencies, build output, logs, and browser test artifacts. Keep example config files free of real credentials.
 
 ---
 
