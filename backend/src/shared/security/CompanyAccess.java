@@ -47,7 +47,7 @@ public class CompanyAccess {
             if (CompanyRecordScope.of(grants) != CompanyRecordScope.COMPANY) continue;
             for (String action : java.util.List.of("approve", "reject")) {
                 String permission = source.module() + ":" + action;
-                if (AuthUser.grants(grants, permission)) effective.add("@" + permission);
+                if (PageAccess.mayDelegateModule(grants, permission)) effective.add("@" + permission);
             }
         }
         return Set.copyOf(effective);

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import shared.security.CurrentUser;
+import shared.security.MasterDataAccess;
 import shared.tenancy.TenantDatabaseScope;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -67,6 +68,11 @@ public class AuditInterceptor implements HandlerInterceptor {
     }
 
     private static String actionOf(String method, String path) {
+        if (MasterDataAccess.matches(path)) {
+            if ("POST".equals(method)) return "MASTER_CREATE";
+            if ("PUT".equals(method)) return "MASTER_UPDATE";
+            if ("DELETE".equals(method)) return "MASTER_DELETE_REQUEST";
+        }
         if ("PUT".equals(method)) {
             return "UPDATE";
         }

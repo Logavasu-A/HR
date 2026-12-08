@@ -1,3 +1,5 @@
+import { pagePermission } from '@/shared/pageAccess'
+
 const pageActions = {
   '/leave-applications': ['leave:approve', 'leave:reject', 'leave:cancel'],
   '/expense-claims': ['expense:approve', 'expense:reject', 'expense:pay'],
@@ -16,6 +18,8 @@ const sectionBranches = {
 }
 
 export function actionLabel(permission) {
+  if (permission === 'reports:print') return 'Print reports'
+  if (permission === 'reports:payroll-print') return 'Print payroll reports'
   const action = permission.split(':')[1]
   return { read: 'View', update: 'Edit', write: 'Edit', submit: 'Submit', pay: 'Mark paid' }[action]
     || action.replace(/^./, letter => letter.toUpperCase())
@@ -37,7 +41,7 @@ function resourcePage(resource) {
     ...(resource.edit !== false ? [perm + ':update'] : []),
     ...(resource.remove !== false ? [perm + ':delete'] : []),
     ...(pageActions[path] || []),
-  ])
+  ].map(permission => pagePermission(path, permission.split(':')[1]) || permission))
 }
 
 export function buildPermissionTree(resources, labels, operations, filter) {
@@ -68,10 +72,11 @@ export function buildPermissionTree(resources, labels, operations, filter) {
       ...list.filter(item => item.key === '/employees'),
       branch('organization', 'Organization', list.filter(item => item.key !== '/employees'), true),
     ]
-    if (key === 'attendance') children = [...list, page('/attendance-summary', 'Monthly summary', ['attendance:read'])]
+    if (key === 'attendance') children = [...list, page('/attendance-summary', 'Monthly summary', ['page-attendance-summary:read'])]
     if (key === 'payroll') children = [
       branch('salary-setup', 'Salary setup', list),
-      page('/payroll-runs', 'Payroll runs', ['payroll:read', 'payroll:create', 'payroll:submit', 'payroll:delete']),
+      page('/payroll-runs', 'Payroll runs', ['page-payroll-runs:read', 'page-payroll-runs:create',
+        'page-payroll-runs:submit', 'page-payroll-runs:delete']),
     ]
     if (key === 'admin') children = [...list, page('/access-management', 'Access management', ['admin:read', 'admin:create', 'admin:update'])]
     if (sectionBranches[title]) children = [branch(key + '-pages', sectionBranches[title], children, true)]
@@ -79,7 +84,7 @@ export function buildPermissionTree(resources, labels, operations, filter) {
     const visible = children.map(child => matching(child, title)).filter(Boolean)
     const remaining = operations.filter(permission => permission.startsWith(key + ':') && !covered.has(permission))
     if (remaining.length) {
-      const other = matching(page(key + '-actions', list.length ? 'Other actions' : title, remaining), title)
+      const other = matching(page(key + '-actions', list.length ? 'Whole module' : title, remaining), title)
       if (other) visible.push(other)
     }
     return visible.length ? branch(key, title, visible, key === 'dashboard' || key === 'core') : null

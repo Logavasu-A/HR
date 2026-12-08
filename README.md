@@ -116,7 +116,7 @@ sequenceDiagram
 | **Backend Language** | Java | **Java 21 (LTS)** |
 | **Framework** | Spring Boot | **v3.5.6** (Web, Security, Data JPA, Validation, Mail) |
 | **Database Engine** | PostgreSQL | **PostgreSQL 18.7** with Row-Level Security (RLS) |
-| **Database Migrations** | Flyway | Versioned migrations in `backend/src/resources/db/migration/` (`V1`–`V14`) |
+| **Database Migrations** | Flyway | Versioned migrations in `backend/src/resources/db/migration/` (`V1`–`V15`) |
 | **Security & Auth** | JJWT & Spring Security | **Dual HMAC-SHA256 JWTs**, BCrypt password hashing |
 | **Frontend Framework** | Vue 3 | **v3.5.13** (Composition API, `<script setup>`) |
 | **Bundler & Tooling** | Vite | **v6.4.6** |
@@ -151,6 +151,7 @@ Run the scripts in [backend/sql](backend/sql) with `psql` as a local database ad
 | 4 | [Index HRMS lookups](backend/sql/index-local-hrms-lookups.sql) | Supporting indexes for foreign keys and frequently used tenant queries. Safe to rerun. |
 | 5 | [Index workflow queries](backend/sql/index-local-workflow-queries.sql) | V13 advance, platform activity, and access-review indexes, plus the local financial session lookup index. Safe to rerun. |
 | 6 | [Uppercase company codes](backend/sql/uppercase-local-company-codes.sql) | V14 converts existing company codes to uppercase and enforces uppercase storage. Sign-in accepts either case. Run once. |
+| 7 | [Enable the master Recycle Bin](backend/sql/enable-local-master-recycle-bin.sql) | V15 adds reversible deletion and database-enforced dependency checks for six master tables. Run once. |
 
 For example, run the latest indexing script from the repository root.
 
@@ -162,12 +163,18 @@ The two indexing scripts refresh planner statistics. They run separately from Fl
 
 ### Company access management
 
+**Administration → Recycle Bin** lists deleted master records with their original ID, deletion actor, and time. The account needs the explicit `recycle-bin:read` permission to see it and `recycle-bin:restore` to restore a record. Provision those permissions on the designated recovery role through the database administrator before delegating them through Access management. Wildcards and **Allow entire module** grant neither permission. See the [database handover guide](docs/database.md#master-recycle-bin) for the pilot scope and dependency rules.
+
+Master Data uses the underlying page or module permissions. An explicit Master Data grant creates an additional allowlist. For example, a role with only `master-data:read` can view the masters its other permissions expose, while Master Data writes are blocked. An explicit Deny blocks the corresponding action.
+
+Company users need `reports:print` for ordinary report previews or `reports:payroll-print` for payroll report previews, alongside the source module's read permission. Payroll preview requests also require financial re-verification. Provision these explicit grants for designated print roles. **Allow entire module** and wildcard conversion do not add them. The audit log records Master Data changes and successful print-preview authorization, without recording report contents or claiming that the browser finished printing.
+
 Open **Administration → Access management** from a company workspace. Role permissions are the default. A user-specific Deny takes priority, then Allow, then the role default. The backend resolves access for each authenticated request. Existing `:write` grants remain compatible with Create, Edit, and Delete. The role editor allows conversion to individual grants.
 
-**Role permissions** and **User access** use a collapsible tree that follows the workspace navigation. For example, **Core HR → Organization → Departments** shows View, Create, Edit, and Delete. **Overview → Dashboard** shows View. Search by page, module, or action to find a control. When pages share a module permission, editing it from either page updates the same permission.
+**Role permissions** and **User access** use a collapsible tree that follows the workspace navigation. For example, **Core HR → Organization → Departments** shows View, Create, Edit, and Delete. **Overview → Dashboard** shows View. To create a limited role, select the intended page actions and leave the corresponding **Whole module** actions clear. Existing module grants still apply to their pages. Grant View on records needed in form dropdowns, such as Departments and Branches for an employee editor.
 
 1. In **User access**, select a company user. Use **Workspace page preview** to see which pages their access exposes.
-2. Set individual actions to **Inherit role**, **Allow**, or **Deny**. To stage Allow for every action in one module, expand it and click **Allow entire module**. This includes actions hidden by the search filter.
+2. Set individual actions to **Inherit role**, **Allow**, or **Deny**. Page denials override inherited module grants. A module-level Deny blocks that action across the module. **Allow entire module** stages module-wide grants and keeps page-specific denials in effect.
 3. Enter a reason and, if needed, an expiry for the overrides. Click **Review access changes**, check the selected actions, then click **Submit access changes**.
 
 The assigned record scope still applies. Supported scopes include department, branch, direct reports, and self. Sensitive grants and role assignments enter **Access review**, where a different administrator must approve them. Reviewers need the applicable company administration access and the explicit `sensitive:approve` permission. Company access and platform roles are managed separately.
@@ -176,7 +183,24 @@ The assigned record scope still applies. Supported scopes include department, br
 
 - **Platform → Companies → Details** shows the first administrator invitation, delivery result, and expiry. A resend can replace the recipient. In the local profile a Super Admin can create a one-time invitation without sending email. Accepting the link creates the first Company Admin and activates the company.
 - **Workflows → Approval inbox** combines pending leave, expense claims, employee advances, and access reviews the signed-in user can act on. In-app reminders appear in Notifications. Company-wide approvers can delegate their direct leave or expense approval authority for up to 30 days within their tenant. Delegations exclude payment and sensitive-access approvals and cannot be used to decide the delegate’s own request.
-- **Workflows → Reports** provides attendance, employee leave balance, headcount, and payroll reports with CSV export. API permissions and row-level security still apply to the report rows. Payroll requires password re-verification.
+- **Workflows → Reports** provides attendance totals, employee attendance history, leave balances, headcount, and payroll summaries. Run the report before choosing **Export CSV** or **Print all filtered results**. The print preview shows the filters used for the loaded report.
+- **Attendance → Monthly summary** and **Payroll runs → Salary slips** can print the current page or the full result. The salary register retrieves every page through the existing payroll API, which enforces financial verification. Employee, expense claim, and supported Master Data lists also offer **Print selected records** after you select rows.
+- In print preview, choose **Print / save as PDF**. Reports use A4 portrait or landscape, with repeated column headers and page numbers in supported browsers. The report displays the company name and the HRMS logo.
+
+### List search
+
+Use **Search all records** in company record tables, Users, Roles, Audit log, and the five searchable My Space tables. Search is case-insensitive, accepts up to 120 characters, and treats characters such as `%` and `_` literally. Changing the search returns you to the first page. The pagination count and **Print all filtered results**, where available, use the same search.
+
+Search respects company, branch, and employee access. Attendance search stays within the date range of the list, and payroll search requires financial verification. If a request fails, the table clears the previous results and selection and shows an error. Change or clear the search to try again.
+
+### Remaining enhancement priorities
+
+| Priority | Area | Current status | Remaining work and impact |
+| :--- | :--- | :--- | :--- |
+| P1 | Access management | Page actions are available for Core HR, Attendance, Leave, Payroll, Recruitment, Expenses, and Performance. Administration, standalone reports, and other workflow pages use their existing permissions. | Extend page-level grants to administrative workflows as needed. |
+| P2 | Recycle Bin | View and single-record restore are available for six masters. | Consider bulk restore and richer filters after deciding how conflicts and partial failures should be reported. |
+| P2 | Reports | Built-in reports support filtered printing. Company branding currently uses the HRMS logo. | Add saved filters and company branding when there are concrete report owners and layouts to support. |
+| P3 | Reporting and workflows | The code provides fixed reports and approval workflows. | Evaluate a report builder, configurable dashboards, and workflow automation against specific operational needs. |
 - **Workflows → Employee lifecycle** tracks documents, assets, access, and exit clearance as checklist tasks. Completing offboarding requires all tasks to be done and an authorized administrator. It marks the employee as Left, disables linked logins, and revokes their sessions.
 
 ### Tenancy & Platform Core
@@ -263,7 +287,7 @@ hr/
 │       │   └── tenancy/                       # TenantDatabaseScope, CompanyTenancy
 │       └── resources/
 │           ├── application.yml                # Default Spring configuration
-│           └── db/migration/                  # Flyway SQL migrations (V1 to V14)
+│           └── db/migration/                  # Flyway SQL migrations (V1 to V15)
 │
 └── frontend/
     ├── package.json                           # Dependencies (Vue 3, Vite, Axios, Chart.js)
@@ -289,11 +313,13 @@ hr/
 * **Node.js:** Node.js 20 or later with npm 10 or later
 * **Database:** PostgreSQL 18 running on port `5432` with the local master database `hrms`
 
+For a new database, follow the [fresh isolated setup](docs/database.md#fresh-isolated-setup). It installs the versioned V15 baseline and sets up the first Super Admin with credentials supplied by the installer.
+
 ### Credentials Reference
 
 | Portal | URL | Inputs | Access Level |
 | :--- | :--- | :--- | :--- |
-| **Super Admin Platform Console** | `http://localhost:5173/platform/login` | Username `logavasu` and its configured application password | Root Platform, Control Tower, Cross-Company Workspace access. |
+| **Super Admin Platform Console** | `http://localhost:5173/platform/login` | The configured platform username and password | Root Platform, Control Tower, Cross-Company Workspace access. |
 | **Standard Company Workspace** | `http://localhost:5173/login` | Company code and an active company account’s username or email and password | Primary Company Workspace (Employees, Attendance, Payroll, Leave, etc.). |
 
 ### Step-by-Step Execution
@@ -325,7 +351,7 @@ Open the frontend at `http://localhost:5173`. If port `5173` or `8081` is alread
 
 ### Local files and Git
 
-`backend/.local/.gitkeep` keeps the local settings directory in Git. Store runtime secrets and database dumps in `backend/.local/` and frontend scratch files in `frontend/.local/`. Git also ignores local application properties, frontend environment files, installed dependencies, build output, logs, and browser test artifacts. Keep example config files free of real credentials.
+`backend/.local/.gitkeep` keeps the local settings directory in Git. Store runtime secrets, database dumps, and isolated verification builds in `backend/.local/`. Store frontend scratch files in `frontend/.local/`. The ignore rules also cover local application properties, frontend environment files, installed dependencies, build output, temporary Maven verification descriptors, logs, and browser test artifacts. Keep example config files free of real credentials.
 
 ---
 
@@ -341,7 +367,7 @@ npm --prefix frontend run build
 .\backend\mvn.cmd -f backend\pom.xml compile
 ```
 
-The [local workflow integration check](backend/verify-local-workflows.ps1) runs in PowerShell 7 against a running loopback HRMS instance. Set `PGPASSWORD` and `HRMS_TEST_PLATFORM_PASSWORD` through the terminal environment. It creates disposable tenants, verifies scope and approval enforcement, exercises delegation, reminders, reports, offboarding, and one-time invitations, then removes the fixture data. It uses the local invitation link and sends no email.
+Run the local workflow integration check in PowerShell 7 against the running local app. Set `PGPASSWORD` and `HRMS_TEST_PLATFORM_PASSWORD` in the terminal environment. The check creates disposable companies, verifies record scope, CRUD, access expiry and review, reports, delegation, reminders, employee lifecycle, and one-time invitations, then removes the test records. It uses the local invitation link and sends no email. [Workflow integration script](backend/verify-local-workflows.ps1)
 
 ```powershell
 .\backend\verify-local-workflows.ps1 -BaseUrl http://127.0.0.1:5173

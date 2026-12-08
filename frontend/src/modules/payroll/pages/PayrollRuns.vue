@@ -1,4 +1,5 @@
 <script setup>
+import { confirmAction } from '@/shared/confirmation'
 import { onMounted, ref } from 'vue'
 import * as payroll from '../services/payrollService'
 import { useWorkspace } from '@/shared/workspaceContext'
@@ -7,8 +8,14 @@ import SlipModal from '@/shared/components/SlipModal.vue'
 import DataTable from '@/shared/components/DataTable.vue'
 import ActionMenu from '@/shared/components/ActionMenu.vue'
 import PaginationBar from '@/shared/components/PaginationBar.vue'
+import ReportPrintPreview from '@/shared/components/ReportPrintPreview.vue'
+import { auth } from '@/shared/auth'
+import { canAccessPage } from '@/shared/pageAccess'
+import { authorizeReportPrint, canPrintReport } from '@/shared/reportPrintAccess'
 
-const { api, can } = useWorkspace()
+const workspace = useWorkspace()
+const { api, can } = workspace
+const canRun = action => workspace.owner ? can('payroll:' + action) : canAccessPage('/payroll-runs', 'payroll:' + action)
 const runColumns = [
   { key: 'periodYear', label: 'Period', nowrap: true },
   { key: 'status', label: 'Status', badge: true },
@@ -46,6 +53,7 @@ const openSlip = ref(null)
 const skipped = ref([])
 const error = ref('')
 const busy = ref(false)
+const printReport = ref(null)
 
 async function loadRuns() {
   const data = await payroll.listRuns(runsPage.value, runsSize.value, api)
@@ -104,32 +112,61 @@ const calculate = () => guarded(async () => {
   await showSlips(data)
 })
 
-const submit = (run) => guarded(async () => {
-  if (!window.confirm(`Submit payroll for ${periodLabel(run.periodYear, run.periodMonth)}? Slips become final and employees are notified.`)) return
+const submit = (run) => confirmAction({
+  title: 'Submit payroll?',
+  message: `Submit payroll for ${periodLabel(run.periodYear, run.periodMonth)}. Slips become final and employees are notified.`,
+  confirmLabel: 'Submit payroll', success: 'Payroll submitted.',
+}, async () => {
   await payroll.submitRun(run.id, api)
-  await loadRuns()
-  if (selected.value?.id === run.id) await showSlips(runs.value.find((r) => r.id === run.id))
+  await guarded(async () => {
+    await loadRuns()
+    if (selected.value?.id === run.id) await showSlips(runs.value.find((r) => r.id === run.id))
+  })
 })
 
-const remove = (run) => guarded(async () => {
-  if (!window.confirm('Delete this draft payroll run and its slips?')) return
+const remove = (run) => confirmAction({
+  title: 'Delete draft payroll?',
+  message: `The draft run for ${periodLabel(run.periodYear, run.periodMonth)} and its slips will be permanently deleted.`,
+  confirmLabel: 'Delete draft', danger: true, success: 'Draft payroll deleted.',
+}, async () => {
   await payroll.deleteRun(run.id, api)
   if (selected.value?.id === run.id) {
     selected.value = null
     slips.value = []
   }
-  await loadRuns()
+  await guarded(loadRuns)
 })
 
 function runMenuItems(row) {
   const items = [{ label: 'View slips', onClick: () => guarded(() => showSlips(row)) }]
-  if (row.status === 'DRAFT' && can('payroll:submit')) {
+  if (row.status === 'DRAFT' && canRun('submit')) {
     items.push({ label: 'Submit', onClick: () => submit(row) })
   }
-  if (row.status === 'DRAFT' && can('payroll:delete')) {
+  if (row.status === 'DRAFT' && canRun('delete')) {
     items.push({ label: 'Delete', danger: true, onClick: () => remove(row) })
   }
   return items
+}
+
+function prepareRegister(all) {
+  const run = selected.value
+  const page = slipsPage.value
+  if (!run || busy.value || !canPrintReport('payroll', workspace)) return
+  return guarded(async () => {
+    await authorizeReportPrint('payroll', workspace)
+    const list = all ? await payroll.listAllSlips(run.id, api) : await payroll.listSlips(run.id, page, slipsSize.value, api)
+    const rows = Array.isArray(list) ? list : list.content
+    if (selected.value?.id !== run.id || !rows.length) return
+    const currency = workspace.owner ? workspace.companyDetails?.currency : auth.user?.companyCurrency
+    printReport.value = {
+      title: 'Salary register',
+      filters: [periodLabel(run.periodYear, run.periodMonth), pretty(run.status),
+        currency, all ? 'All slips in this run' : `Table page ${page + 1}`].filter(Boolean).join(' · '),
+      columns: slipColumns.map(column => column.key === 'employee.employeeCode' ? { ...column, key: 'employeeLabel' } : column),
+      rows: rows.map(row => ({ ...row, employeeLabel: [row.employee?.employeeCode, row.employee?.fullName].filter(Boolean).join(' · ') })),
+      landscape: true,
+    }
+  })
 }
 
 onMounted(() => guarded(loadRuns))
@@ -140,7 +177,7 @@ onMounted(() => guarded(loadRuns))
     <div class="page-head"><h1>Payroll runs</h1></div>
     <div v-if="error" class="alert">{{ error }}</div>
 
-    <div v-if="can('payroll:create')" class="card pad toolbar">
+    <div v-if="canRun('create')" class="card pad toolbar">
       <div class="field">
         <label for="pr-month">Month</label>
         <select id="pr-month" v-model="month">
@@ -193,6 +230,10 @@ onMounted(() => guarded(loadRuns))
 
     <template v-if="selected">
       <h2 class="section">Salary slips · {{ periodLabel(selected.periodYear, selected.periodMonth) }}</h2>
+      <div v-if="slips.length && canPrintReport('payroll', workspace)" class="register-actions">
+        <button class="btn small" type="button" :disabled="busy" @click="prepareRegister(false)">Print current page</button>
+        <button class="btn small" type="button" :disabled="busy" @click="prepareRegister(true)">Print all filtered results</button>
+      </div>
       <DataTable
         :columns="slipColumns"
         :rows="slips"
@@ -222,9 +263,11 @@ onMounted(() => guarded(loadRuns))
     </template>
 
     <SlipModal v-if="openSlip" :slip="openSlip" @close="openSlip = null" />
+    <ReportPrintPreview v-if="printReport" :report="printReport" @close="printReport = null" />
   </div>
 </template>
 
 <style scoped>
 .payroll-calculate-note { align-self: center; max-width: 55ch; }
+.register-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-end: 12px; }
 </style>

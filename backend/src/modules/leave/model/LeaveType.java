@@ -11,7 +11,10 @@ import jakarta.validation.constraints.PositiveOrZero;
 import lombok.Getter;
 import lombok.Setter;
 
+import org.hibernate.annotations.SQLRestriction;
+
 @Entity
+@SQLRestriction("deleted_at is null")
 @Table(name = "leave_type")
 @Getter
 @Setter

@@ -11,7 +11,10 @@ import jakarta.validation.constraints.Min;
 import lombok.Getter;
 import lombok.Setter;
 
+import org.hibernate.annotations.SQLRestriction;
+
 @Entity
+@SQLRestriction("deleted_at is null")
 @Table(name = "shift_type")
 @Getter
 @Setter

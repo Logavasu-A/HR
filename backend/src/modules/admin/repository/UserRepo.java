@@ -4,10 +4,10 @@ import modules.admin.model.AppUser;
 
 import java.util.Optional;
 
-import org.springframework.data.jpa.repository.JpaRepository;
+import shared.common.SearchableRepository;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface UserRepo extends JpaRepository<AppUser, Long> {
+public interface UserRepo extends SearchableRepository<AppUser> {
     Optional<AppUser> findFirstByEmployeeId(Long employeeId);
 }

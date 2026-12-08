@@ -1,5 +1,8 @@
 package modules.expense.controller;
 
+import modules.admin.service.MasterRecycleBin;
+import modules.admin.service.RecyclableMasterController;
+
 import shared.security.CurrentUser;
 
 import modules.expense.model.EmployeeAdvance;
@@ -11,6 +14,8 @@ import modules.expense.repository.ExpenseClaimRepo;
 import modules.expense.repository.ExpenseTypeRepo;
 import modules.expense.service.ExpenseService;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -29,9 +34,9 @@ public class ExpenseControllers {
 
     @RestController
     @RequestMapping("/api/expense/types")
-    public static class Types extends CrudController<ExpenseType> {
-        public Types(ExpenseTypeRepo repo) {
-            super(repo);
+    public static class Types extends RecyclableMasterController<ExpenseType> {
+        public Types(ExpenseTypeRepo repo, MasterRecycleBin bin) {
+            super(repo, bin, MasterRecycleBin.Kind.EXPENSE_TYPE, "name", "description");
         }
     }
 
@@ -39,11 +44,18 @@ public class ExpenseControllers {
     @RequestMapping("/api/expense/claims")
     public static class Claims extends CrudController<ExpenseClaim> {
 
+        private final ExpenseClaimRepo claims;
         private final ExpenseService service;
 
         public Claims(ExpenseClaimRepo repo, ExpenseService service) {
             super(repo);
+            this.claims = repo;
             this.service = service;
+        }
+
+        @Override
+        protected Page<ExpenseClaim> searchPage(String term, Pageable pageable) {
+            return claims.search(term, pageable);
         }
 
         @Override
@@ -95,7 +107,7 @@ public class ExpenseControllers {
     @RequestMapping("/api/expense/advances")
     public static class Advances extends CrudController<EmployeeAdvance> {
         public Advances(EmployeeAdvanceRepo repo) {
-            super(repo);
+            super(repo, "employee.fullName", "advanceDate", "amount", "purpose", "status");
         }
 
         @Override
@@ -127,7 +139,8 @@ public class ExpenseControllers {
 
         private EmployeeAdvance setStatus(Long id, ApprovalStatus status) {
             EmployeeAdvance advance = load(id);
-            CurrentUser.rejectScopedOrDelegatedSelfApproval(advance.getEmployee().getId(), ExpenseService.decisionPermission(status));
+            CurrentUser.rejectScopedOrDelegatedSelfApproval(advance.getEmployee().getId(),
+                    ExpenseService.decisionPermission("page-employee-advances", status));
             ApprovalStatus required = status == ApprovalStatus.PAID ? ApprovalStatus.APPROVED : ApprovalStatus.PENDING;
             if (advance.getStatus() != required) {
                 throw ApiException.badRequest("Advance status must be " + required.name().toLowerCase(java.util.Locale.ROOT));

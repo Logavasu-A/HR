@@ -2,7 +2,7 @@ import { employeeField, approveReject, nameAndDescription, expenseLines } from '
 
 export default [
   {
-    path: '/expense-claims', group: 'Expenses', title: 'Expense claims', perm: 'expense', endpoint: '/expense/claims',
+    path: '/expense-claims', printable: true, group: 'Expenses', title: 'Expense claims', perm: 'expense', endpoint: '/expense/claims',
     columns: [
       { key: 'employee.fullName', label: 'Employee' },
       { key: 'claimDate', label: 'Date' },
@@ -43,7 +43,7 @@ export default [
     ],
   },
   {
-    path: '/expense-types', group: 'Expenses', title: 'Expense types', perm: 'expense', endpoint: '/expense/types',
+    path: '/expense-types', printable: true, recyclable: true, group: 'Expenses', title: 'Expense types', perm: 'expense', endpoint: '/expense/types',
     columns: [{ key: 'name', label: 'Name' }, { key: 'description', label: 'Description' }],
     fields: nameAndDescription,
   },

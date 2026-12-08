@@ -17,7 +17,7 @@ export default [
     ],
   },
   {
-    path: '/salary-structures', group: 'Payroll', title: 'Salary structures', perm: 'payroll', endpoint: '/payroll/structures',
+    path: '/salary-structures', printable: true, group: 'Payroll', title: 'Salary structures', perm: 'payroll', endpoint: '/payroll/structures',
     columns: [
       { key: 'name', label: 'Name' },
       { key: 'active', label: 'Active' },
@@ -41,7 +41,7 @@ export default [
     ],
   },
   {
-    path: '/salary-components', group: 'Payroll', title: 'Salary components', perm: 'payroll', endpoint: '/payroll/components',
+    path: '/salary-components', printable: true, group: 'Payroll', title: 'Salary components', perm: 'payroll', endpoint: '/payroll/components',
     columns: [
       { key: 'name', label: 'Name' },
       { key: 'abbr', label: 'Short' },

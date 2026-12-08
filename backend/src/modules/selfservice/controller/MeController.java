@@ -3,6 +3,7 @@ package modules.selfservice.controller;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
+import org.springframework.data.domain.Sort;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import shared.common.ApiException;
+import shared.common.ListSearch;
 import shared.common.PageResponse;
 import modules.attendance.model.Attendance;
 import modules.attendance.repository.AttendanceRepo;
@@ -85,9 +87,17 @@ public class MeController {
 
     @GetMapping("/leaves")
     public Object leaves(@RequestParam(required = false) Integer page,
-                         @RequestParam(defaultValue = "20") int size) {
+                         @RequestParam(defaultValue = "20") int size,
+                         @RequestParam(defaultValue = "") String q) {
         Long empId = CurrentUser.employeeId();
+        String term = ListSearch.term(q);
         if (page != null) {
+            if (!term.isEmpty()) {
+                var filter = ListSearch.<LeaveApplication>forEmployee(empId).and(
+                        ListSearch.matches(term, "leaveType.name", "fromDate", "toDate", "totalDays", "reason", "status", "remarks"));
+                return PageResponse.of(leaveApplications.findAll(filter,
+                        PageResponse.pageable(page, size, Sort.by(Sort.Direction.DESC, "fromDate", "id"))));
+            }
             return PageResponse.of(leaveApplications.findByEmployeeIdOrderByFromDateDesc(
                     empId, PageResponse.pageable(page, size)));
         }
@@ -115,12 +125,21 @@ public class MeController {
     public Object attendance(@RequestParam(required = false) Integer year,
                              @RequestParam(required = false) Integer month,
                              @RequestParam(required = false) Integer page,
-                             @RequestParam(defaultValue = "20") int size) {
+                             @RequestParam(defaultValue = "20") int size,
+                             @RequestParam(defaultValue = "") String q) {
         LocalDate today = LocalDate.now();
         YearMonth ym = AttendanceService.reportPeriod(
                 year == null ? today.getYear() : year, month == null ? today.getMonthValue() : month);
         Long empId = CurrentUser.employeeId();
+        String term = ListSearch.term(q);
         if (page != null) {
+            if (!term.isEmpty()) {
+                var filter = ListSearch.<Attendance>forEmployee(empId)
+                        .and((root, query, cb) -> cb.between(root.<LocalDate>get("attendanceDate"), ym.atDay(1), ym.atEndOfMonth()))
+                        .and(ListSearch.matches(term, "attendanceDate", "status", "inTime", "outTime", "workingHours", "remarks"));
+                return PageResponse.of(attendance.findAll(filter,
+                        PageResponse.pageable(page, size, Sort.by("attendanceDate", "id"))));
+            }
             return PageResponse.of(attendance.findByEmployeeIdAndAttendanceDateBetweenOrderByAttendanceDate(
                     empId, ym.atDay(1), ym.atEndOfMonth(), PageResponse.pageable(page, size)));
         }
@@ -161,9 +180,17 @@ public class MeController {
 
     @GetMapping("/expenses")
     public Object expenses(@RequestParam(required = false) Integer page,
-                           @RequestParam(defaultValue = "20") int size) {
+                           @RequestParam(defaultValue = "20") int size,
+                           @RequestParam(defaultValue = "") String q) {
         Long empId = CurrentUser.employeeId();
+        String term = ListSearch.term(q);
         if (page != null) {
+            if (!term.isEmpty()) {
+                var filter = ListSearch.<ExpenseClaim>forEmployee(empId).and(
+                        ListSearch.matches(term, "claimDate", "totalAmount", "remarks", "status"));
+                return PageResponse.of(claims.findAll(filter,
+                        PageResponse.pageable(page, size, Sort.by(Sort.Direction.DESC, "claimDate", "id"))));
+            }
             return PageResponse.of(claims.findByEmployeeIdOrderByClaimDateDesc(
                     empId, PageResponse.pageable(page, size)));
         }
@@ -179,9 +206,17 @@ public class MeController {
 
     @GetMapping("/goals")
     public Object goals(@RequestParam(required = false) Integer page,
-                        @RequestParam(defaultValue = "20") int size) {
+                        @RequestParam(defaultValue = "20") int size,
+                        @RequestParam(defaultValue = "") String q) {
         Long empId = CurrentUser.employeeId();
+        String term = ListSearch.term(q);
         if (page != null) {
+            if (!term.isEmpty()) {
+                var filter = ListSearch.<Goal>forEmployee(empId).and(
+                        ListSearch.matches(term, "title", "cycle.name", "weightage", "progress", "status"));
+                return PageResponse.of(goals.findAll(filter,
+                        PageResponse.pageable(page, size, Sort.by(Sort.Direction.DESC, "id"))));
+            }
             return PageResponse.of(goals.findByEmployeeIdOrderByIdDesc(
                     empId, PageResponse.pageable(page, size)));
         }
@@ -208,9 +243,17 @@ public class MeController {
 
     @GetMapping("/appraisals")
     public Object appraisals(@RequestParam(required = false) Integer page,
-                             @RequestParam(defaultValue = "20") int size) {
+                             @RequestParam(defaultValue = "20") int size,
+                             @RequestParam(defaultValue = "") String q) {
         Long empId = CurrentUser.employeeId();
+        String term = ListSearch.term(q);
         if (page != null) {
+            if (!term.isEmpty()) {
+                var filter = ListSearch.<Appraisal>forEmployee(empId).and(
+                        ListSearch.matches(term, "cycle.name", "selfRating", "managerRating", "finalScore", "feedback", "status"));
+                return PageResponse.of(appraisals.findAll(filter,
+                        PageResponse.pageable(page, size, Sort.by(Sort.Direction.DESC, "id"))));
+            }
             return PageResponse.of(appraisals.findByEmployeeIdOrderByIdDesc(
                     empId, PageResponse.pageable(page, size)));
         }

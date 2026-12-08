@@ -47,7 +47,7 @@ export default [
     ],
   },
   {
-    path: '/leave-types', group: 'Leave', title: 'Leave types', perm: 'leave', endpoint: '/leave/types',
+    path: '/leave-types', printable: true, recyclable: true, group: 'Leave', title: 'Leave types', perm: 'leave', endpoint: '/leave/types',
     columns: [
       { key: 'name', label: 'Name' },
       { key: 'maxDaysPerYear', label: 'Max days / year', align: 'right' },
@@ -64,7 +64,7 @@ export default [
     ],
   },
   {
-    path: '/holiday-lists', group: 'Leave', title: 'Holiday lists', perm: 'leave', endpoint: '/leave/holiday-lists',
+    path: '/holiday-lists', printable: true, group: 'Leave', title: 'Holiday lists', perm: 'leave', endpoint: '/leave/holiday-lists',
     columns: [
       { key: 'name', label: 'Name' },
       { key: 'fromDate', label: 'From' },

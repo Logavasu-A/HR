@@ -37,7 +37,7 @@ public class PayrollControllers {
     @RequestMapping("/api/payroll/components")
     public static class Components extends CrudController<SalaryComponent> {
         public Components(SalaryComponentRepo repo) {
-            super(repo);
+            super(repo, "name", "abbr", "type", "dependsOnPaymentDays");
         }
     }
 
@@ -45,7 +45,7 @@ public class PayrollControllers {
     @RequestMapping("/api/payroll/structures")
     public static class Structures extends CrudController<SalaryStructure> {
         public Structures(SalaryStructureRepo repo) {
-            super(repo);
+            super(repo, "name", "active", "lines.length");
         }
 
         @Override
@@ -65,7 +65,7 @@ public class PayrollControllers {
     @RequestMapping("/api/payroll/assignments")
     public static class Assignments extends CrudController<SalaryAssignment> {
         public Assignments(SalaryAssignmentRepo repo) {
-            super(repo);
+            super(repo, "employee.fullName", "structure.name", "baseAmount", "fromDate");
         }
     }
 

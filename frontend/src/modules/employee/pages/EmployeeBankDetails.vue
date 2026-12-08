@@ -1,4 +1,5 @@
 <script setup>
+import { confirmAction } from '@/shared/confirmation'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useWorkspace } from '@/shared/workspaceContext'
@@ -13,7 +14,6 @@ const details = ref(null)
 const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
-const notice = ref('')
 const canEdit = computed(() => can('core:update') && explicit('employee-bank:write'))
 
 async function load() {
@@ -32,21 +32,21 @@ async function load() {
   }
 }
 
-async function save() {
-  if (!canEdit.value || saving.value || !window.confirm('Save changes to this employee’s bank details?')) return
-  saving.value = true
-  error.value = ''
-  notice.value = ''
-  try {
-    const { bankName, bankAccountNo } = details.value
-    await api.put(`${employeePath}/bank-details`, { bankName: bankName || null, bankAccountNo: bankAccountNo || null },
-      { signal: signal.signal })
-    notice.value = 'Bank details saved.'
-  } catch (e) {
-    if (!signal.signal.aborted) error.value = errorMessage(e)
-  } finally {
-    saving.value = false
-  }
+function save() {
+  if (!canEdit.value || saving.value) return
+  confirmAction({
+    title: 'Save bank details?', message: 'Confirm the changes to this employee’s bank details.',
+    confirmLabel: 'Save bank details', success: 'Bank details saved.',
+  }, async () => {
+    saving.value = true
+    try {
+      const { bankName, bankAccountNo } = details.value
+      await api.put(`${employeePath}/bank-details`, { bankName: bankName || null, bankAccountNo: bankAccountNo || null },
+        { signal: signal.signal })
+    } finally {
+      saving.value = false
+    }
+  })
 }
 
 onMounted(load)
@@ -61,7 +61,6 @@ onBeforeUnmount(() => signal.abort())
     </div>
     <p v-if="loading" role="status">Loading bank details…</p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
-    <p v-if="notice" class="alert ok" role="status">{{ notice }}</p>
     <form v-if="details" class="card bank-details" @submit.prevent="save">
       <h2>{{ employee.fullName }}</h2>
       <p class="muted">{{ employee.employeeCode }}</p>

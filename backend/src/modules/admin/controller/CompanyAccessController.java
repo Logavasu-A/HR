@@ -33,6 +33,7 @@ import shared.security.CompanyAccess;
 import shared.security.CompanyPermissions;
 import shared.security.CompanyRecordScope;
 import shared.security.CurrentUser;
+import shared.security.PageAccess;
 import shared.tenancy.TenantDatabaseScope;
 
 @RestController
@@ -66,7 +67,7 @@ public class CompanyAccessController {
     public record Decision(@NotNull Boolean approved) {}
 
     public record RoleValues(@NotBlank @Size(max = 100) String name, @Size(max = 1000) String description,
-                             @NotNull @Size(max = 100) Set<@NotBlank String> permissions) {}
+                             @NotNull @Size(max = 250) Set<@NotBlank String> permissions) {}
 
     public record RoleChange(Long roleId, @Valid @NotNull RoleValues values, @Size(max = 300) String reason) {}
     public record RoleAssignment(@NotNull Long roleId, @NotBlank @Size(max = 300) String reason) {}
@@ -323,7 +324,7 @@ public class CompanyAccessController {
         if (!CompanyPermissions.OPERATIONS.contains(permission) && !CompanyPermissions.EXPLICIT.contains(permission)) {
             throw ApiException.badRequest("Choose a supported company permission.");
         }
-        if (!CurrentUser.get().canDirectly(permission)
+        if (!PageAccess.mayDelegate(CurrentUser.get(), permission)
                 || (CompanyPermissions.EXPLICIT.contains(permission) && !CurrentUser.hasExplicitPermission(permission))) {
             throw ApiException.forbidden("You cannot administer permissions you do not hold.");
         }

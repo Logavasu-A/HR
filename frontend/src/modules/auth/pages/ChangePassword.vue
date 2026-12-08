@@ -93,7 +93,7 @@ async function save() {
     return
   }
   busy.value = true
-  try {
+  try { 
     await changePassword(currentPassword.value, newPassword.value)
     done.value = true
     currentPassword.value = ''
@@ -113,7 +113,7 @@ async function save() {
       <h1>Account &amp; security</h1>
       <div class="account-actions">
         <router-link v-if="isEmployee()" class="btn small" to="/my">My space</router-link>
-        <button class="btn small danger" type="button" @click="signOut">Sign out</button>
+        
       </div>
     </div>
 

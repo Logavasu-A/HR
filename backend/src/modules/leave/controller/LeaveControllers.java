@@ -1,5 +1,8 @@
 package modules.leave.controller;
 
+import modules.admin.service.MasterRecycleBin;
+import modules.admin.service.RecyclableMasterController;
+
 import modules.leave.model.HolidayList;
 import modules.leave.model.Holiday;
 import modules.leave.model.LeaveAllocation;
@@ -13,6 +16,8 @@ import modules.leave.service.LeaveService;
 
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -34,7 +39,7 @@ public class LeaveControllers {
     @RequestMapping("/api/leave/holiday-lists")
     public static class HolidayLists extends CrudController<HolidayList> {
         public HolidayLists(HolidayListRepo repo) {
-            super(repo);
+            super(repo, "name", "fromDate", "toDate", "weeklyOffs", "defaultList");
         }
 
         @Override
@@ -52,9 +57,9 @@ public class LeaveControllers {
 
     @RestController
     @RequestMapping("/api/leave/types")
-    public static class Types extends CrudController<LeaveType> {
-        public Types(LeaveTypeRepo repo) {
-            super(repo);
+    public static class Types extends RecyclableMasterController<LeaveType> {
+        public Types(LeaveTypeRepo repo, MasterRecycleBin bin) {
+            super(repo, bin, MasterRecycleBin.Kind.LEAVE_TYPE, "name", "maxDaysPerYear", "carryForward", "unpaid", "allowNegative");
         }
     }
 
@@ -62,7 +67,7 @@ public class LeaveControllers {
     @RequestMapping("/api/leave/allocations")
     public static class Allocations extends CrudController<LeaveAllocation> {
         public Allocations(LeaveAllocationRepo repo) {
-            super(repo);
+            super(repo, "employee.fullName", "leaveType.name", "fromDate", "toDate", "days");
         }
 
         @Override
@@ -88,11 +93,18 @@ public class LeaveControllers {
     @RequestMapping("/api/leave/applications")
     public static class Applications extends CrudResourceController<LeaveApplication> {
 
+        private final LeaveApplicationRepo applications;
         private final LeaveService service;
 
         public Applications(LeaveApplicationRepo repo, LeaveService service) {
             super(repo);
+            this.applications = repo;
             this.service = service;
+        }
+
+        @Override
+        protected Page<LeaveApplication> searchPage(String term, Pageable pageable) {
+            return applications.search(term, pageable);
         }
 
         @Override

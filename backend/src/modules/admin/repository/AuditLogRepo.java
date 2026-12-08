@@ -4,14 +4,11 @@ import modules.admin.model.AuditLog;
 
 import java.util.List;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
+import shared.common.SearchableRepository;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface AuditLogRepo extends JpaRepository<AuditLog, Long> {
+public interface AuditLogRepo extends SearchableRepository<AuditLog> {
     List<AuditLog> findTop500ByOrderByAtDesc();
 
-    Page<AuditLog> findAllByOrderByAtDesc(Pageable pageable);
 }

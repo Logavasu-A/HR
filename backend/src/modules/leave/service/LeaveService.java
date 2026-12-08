@@ -188,7 +188,8 @@ public class LeaveService {
     @Transactional
     public LeaveApplication decide(Long id, boolean approve, String remarks) {
         LeaveApplication app = get(id);
-        CurrentUser.rejectScopedOrDelegatedSelfApproval(app.getEmployee().getId(), approve ? "leave:approve" : "leave:reject");
+        CurrentUser.rejectScopedOrDelegatedSelfApproval(app.getEmployee().getId(),
+                approve ? "page-leave-applications:approve" : "page-leave-applications:reject");
         if (app.getStatus() != ApprovalStatus.PENDING) {
             throw ApiException.badRequest("Only pending applications can be approved or rejected");
         }

@@ -4,10 +4,10 @@ import modules.payroll.model.SalaryAssignment;
 
 import java.util.List;
 
-import org.springframework.data.jpa.repository.JpaRepository;
+import shared.common.SearchableRepository;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface SalaryAssignmentRepo extends JpaRepository<SalaryAssignment, Long> {
+public interface SalaryAssignmentRepo extends SearchableRepository<SalaryAssignment> {
     List<SalaryAssignment> findByEmployeeIdOrderByFromDateDesc(Long employeeId);
 }

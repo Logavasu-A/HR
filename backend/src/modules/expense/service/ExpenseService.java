@@ -52,7 +52,8 @@ public class ExpenseService {
     @Transactional
     public ExpenseClaim decide(Long id, ApprovalStatus newStatus, String remarks) {
         ExpenseClaim claim = claims.findById(id).orElseThrow(() -> ApiException.notFound("Expense claim not found"));
-        CurrentUser.rejectScopedOrDelegatedSelfApproval(claim.getEmployee().getId(), decisionPermission(newStatus));
+        CurrentUser.rejectScopedOrDelegatedSelfApproval(claim.getEmployee().getId(),
+                decisionPermission("page-expense-claims", newStatus));
         ApprovalStatus required = newStatus == ApprovalStatus.PAID ? ApprovalStatus.APPROVED : ApprovalStatus.PENDING;
         if (claim.getStatus() != required) {
             throw ApiException.badRequest("This claim is " + claim.getStatus().name().toLowerCase()
@@ -71,11 +72,11 @@ public class ExpenseService {
         return claim;
     }
 
-    public static String decisionPermission(ApprovalStatus status) {
-        return switch (status) {
-            case REJECTED -> "expense:reject";
-            case PAID -> "expense:pay";
-            default -> "expense:approve";
+    public static String decisionPermission(String permissionGroup, ApprovalStatus status) {
+        return permissionGroup + switch (status) {
+            case REJECTED -> ":reject";
+            case PAID -> ":pay";
+            default -> ":approve";
         };
     }
 

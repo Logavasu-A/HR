@@ -9,6 +9,8 @@ import modules.recruitment.repository.JobOpeningRepo;
 
 import java.time.LocalDate;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,7 +34,7 @@ public class RecruitmentControllers {
     @RequestMapping("/api/recruitment/openings")
     public static class Openings extends CrudController<JobOpening> {
         public Openings(JobOpeningRepo repo) {
-            super(repo);
+            super(repo, "title", "department.name", "vacancies", "postedOn", "closesOn", "status");
         }
 
         @Override
@@ -58,6 +60,11 @@ public class RecruitmentControllers {
             super(repo);
             this.applicants = repo;
             this.employeeService = employeeService;
+        }
+
+        @Override
+        protected Page<JobApplicant> searchPage(String term, Pageable pageable) {
+            return applicants.search(term, pageable);
         }
 
         @Override
@@ -117,7 +124,7 @@ public class RecruitmentControllers {
 
         public Interviews(InterviewRepo repo, NotificationService notifications,
                           EmployeeService employeeService, JobApplicantRepo applicants) {
-            super(repo);
+            super(repo, "applicant.name", "scheduledAt", "interviewer.fullName", "mode", "rating", "status");
             this.notifications = notifications;
             this.employeeService = employeeService;
             this.applicants = applicants;

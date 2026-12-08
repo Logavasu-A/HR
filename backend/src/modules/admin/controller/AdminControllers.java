@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 import shared.common.CrudController;
 import shared.common.ApiException;
 import shared.common.PageResponse;
+import shared.common.ListSearch;
+import org.springframework.data.domain.Sort;
 import modules.admin.repository.AuditLogRepo;
 import shared.security.CurrentUser;
 import shared.security.PasswordPolicy;
@@ -39,7 +41,7 @@ public class AdminControllers {
 
         public Users(UserRepo repo, PasswordEncoder encoder, RoleRepo roles, TenantDatabaseScope scope,
                      CompanyAccess access) {
-            super(repo);
+            super(repo, "username", "email", "role.name", "employee.fullName", "active");
             this.encoder = encoder;
             this.roles = roles;
             this.scope = scope;
@@ -107,7 +109,7 @@ public class AdminControllers {
         private final CompanyAccess access;
 
         public Roles(RoleRepo repo, TenantDatabaseScope scope, CompanyAccess access) {
-            super(repo);
+            super(repo, "name", "description", "permissions.length");
             this.scope = scope;
             this.access = access;
         }
@@ -154,9 +156,13 @@ public class AdminControllers {
 
         @GetMapping("/audit-logs")
         public Object auditLogs(@RequestParam(required = false) Integer page,
-                                @RequestParam(defaultValue = "20") int size) {
+                                @RequestParam(defaultValue = "20") int size,
+                                @RequestParam(defaultValue = "") String q) {
+            String term = ListSearch.term(q);
             if (page != null) {
-                return PageResponse.of(auditLogs.findAllByOrderByAtDesc(PageResponse.pageable(page, size)));
+                var paging = PageResponse.pageable(page, size, Sort.by(Sort.Direction.DESC, "at", "id"));
+                return PageResponse.of(term.isEmpty() ? auditLogs.findAll(paging)
+                        : auditLogs.findAll(ListSearch.matches(term, "at", "username", "action", "path", "status", "ip"), paging));
             }
             return auditLogs.findTop500ByOrderByAtDesc();
         }
@@ -180,6 +186,9 @@ public class AdminControllers {
             if (CurrentUser.isPlatformWorkspace() || CurrentUser.hasExplicitPermission("sensitive:approve")) {
                 out.add("sensitive:approve");
             }
+            for (String permission : List.of("recycle-bin:read", "recycle-bin:restore", "reports:print", "reports:payroll-print")) {
+                if (CurrentUser.hasExplicitPermission(permission)) out.add(permission);
+            }
             if (scope.abacEnabled()) out.addAll(CompanyRecordScope.MARKERS);
             return List.copyOf(out);
         }
@@ -191,11 +200,17 @@ public class AdminControllers {
 
     static void checkPermissions(java.util.Set<String> permissions, TenantDatabaseScope scope) {
         if (permissions != null && permissions.stream().anyMatch(permission -> permission == null
-                || permission.startsWith("!") || permission.startsWith("@"))) {
-            throw ApiException.badRequest("Roles accept grant permissions only.");
+                || permission.startsWith("!") || permission.startsWith("@")
+                || (shared.security.PageAccess.isPagePermission(permission) && !shared.security.PageAccess.managed(permission)))) {
+            throw ApiException.badRequest("Roles accept supported grant permissions only.");
         }
         CompanyRecordScope.checkDelegation(permissions, scope.abacEnabled());
         EmployeeBankService.checkDelegation(permissions);
+        for (String permission : List.of("recycle-bin:read", "recycle-bin:restore", "reports:print", "reports:payroll-print")) {
+            if (permissions.contains(permission) && !CurrentUser.hasExplicitPermission(permission)) {
+                throw ApiException.forbidden("You cannot administer restricted permissions you do not hold.");
+            }
+        }
         if (permissions.contains("sensitive:approve") && !CurrentUser.isPlatformWorkspace()
                 && !CurrentUser.hasExplicitPermission("sensitive:approve")) {
             throw ApiException.forbidden("You cannot administer the financial approval permission.");

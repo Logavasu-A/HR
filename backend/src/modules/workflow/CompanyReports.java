@@ -31,9 +31,7 @@ public class CompanyReports {
     @GetMapping("/api/attendance/report")
     public List<Map<String, Object>> attendance(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                                 @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        if (to.isBefore(from) || ChronoUnit.DAYS.between(from, to) > 365) {
-            throw ApiException.badRequest("Choose a date range of at most 366 days.");
-        }
+        validateRange(from, to);
         return jdbc.queryForList("""
                 select attendance_date as date,status,count(*) as records,coalesce(sum(working_hours),0) as hours
                 from attendance where tenant_id=? and attendance_date between ? and ?
@@ -41,14 +39,34 @@ public class CompanyReports {
                 """, CurrentUser.tenantId(), from, to);
     }
 
-    @GetMapping("/api/leave/report/employees")
-    public List<Map<String, Object>> leaveEmployees(@RequestParam(defaultValue = "") String search) {
+    @GetMapping({"/api/leave/report/employees", "/api/attendance/report/employees"})
+    public List<Map<String, Object>> reportEmployees(@RequestParam(defaultValue = "") String search) {
         String term = search.strip();
         return jdbc.queryForList("""
                 select id,employee_code,concat_ws(' ', first_name,last_name) as name from employee
                 where tenant_id=? and strpos(lower(concat_ws(' ',employee_code,first_name,last_name)),lower(?))>0
                 order by first_name,last_name,id limit 100
                 """, CurrentUser.tenantId(), term);
+    }
+
+    @GetMapping("/api/attendance/report/employee-history")
+    public List<Map<String, Object>> attendanceHistory(@RequestParam long employeeId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        validateRange(from, to);
+        if (jdbc.queryForList("select id from employee where tenant_id=? and id=?",
+                Long.class, CurrentUser.tenantId(), employeeId).isEmpty()) throw ApiException.notFound("Employee not found.");
+        return jdbc.queryForList("""
+                select attendance_date as date, status, in_time as check_in, out_time as check_out, working_hours as hours
+                from attendance where tenant_id=? and employee_id=? and attendance_date between ? and ?
+                order by attendance_date desc, id desc
+                """, CurrentUser.tenantId(), employeeId, from, to);
+    }
+
+    private static void validateRange(LocalDate from, LocalDate to) {
+        if (to.isBefore(from) || ChronoUnit.DAYS.between(from, to) > 365) {
+            throw ApiException.badRequest("Choose a date range of at most 366 days.");
+        }
     }
 
     @GetMapping("/api/leave/report")

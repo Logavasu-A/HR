@@ -67,7 +67,9 @@ const sectionIcons = {
   Overview: 'dashboard', 'My space': 'home', 'Core HR': 'people', Leave: 'calendar',
   Attendance: 'clock', Payroll: 'payroll', Recruitment: 'hiring', Expenses: 'expense',
   Performance: 'goal', Workflows: 'audit', Administration: 'shield',
+  'Master Data': 'organization',
 }
+const masterIcons = { Organization: 'organization', Attendance: 'clock', Leave: 'calendar', Payroll: 'payroll', Expenses: 'expense' }
 const groupLabels = {
   Leave: 'Leave management', Attendance: 'Attendance', Recruitment: 'Hiring',
   Expenses: 'Expense management', Performance: 'Performance management', Administration: 'User access & audit',
@@ -88,6 +90,11 @@ const sections = computed(() => props.groups.map(({ name, list }) => {
     const setup = list.filter(item => item.path !== '/payroll-runs')
     items = [...(setup.length ? [branch('salary-setup', 'Salary setup', 'payroll', setup)] : []),
       ...list.filter(item => item.path === '/payroll-runs').map(direct)]
+  } else if (name === 'Master Data') {
+    items = Object.entries(masterIcons).map(([category, icon]) =>
+      branch('master-' + category.toLowerCase(), category + ' masters', icon,
+        list.filter(item => item.masterCategory === category)))
+      .filter(item => item.links.length)
   } else if (groupLabels[name]) {
     items = [branch(id, groupLabels[name], icon, list)]
   }
@@ -295,7 +302,7 @@ defineExpose({ focusNavigation, clearSearch })
 <template>
   <aside class="sidebar hr-sidebar" :class="{ open, 'is-collapsed': rail, 'is-tablet': tablet }" @keydown.tab="trapDrawerFocus">
     <div class="sidebar-brand">
-      <img v-if="!rail" src="/hrms-logo-on-dark.svg" alt="HRMS People Platform" width="128" height="34" />
+      <img src="/hrms-logo-on-dark.svg" alt="HRMS People Platform" width="128" height="34" />
       <button v-if="!tablet" ref="toggle" type="button" class="sidebar-icon-button sidebar-collapse"
         :aria-label="rail ? 'Expand sidebar' : 'Collapse sidebar'"
         :title="rail ? 'Expand sidebar' : 'Collapse sidebar'" :aria-expanded="!rail" :aria-controls="navId" @click="toggleRail">
@@ -508,6 +515,8 @@ defineExpose({ focusNavigation, clearSearch })
 .hr-sidebar .sidebar-close { display: none; }
 .hr-sidebar .rail-button { width: 40px; height: 40px; }
 .is-collapsed .sidebar-brand, .is-collapsed .sidebar-search-area { display: flex; justify-content: center; padding-inline: 0; }
+.is-collapsed .sidebar-brand { flex-direction: column; flex-shrink: 0; }
+.is-collapsed .sidebar-brand img { width: 34px; height: 34px; object-fit: cover; object-position: left; }
 .is-collapsed nav { padding-inline: 0; }
 .sidebar-rail { display: grid; justify-items: center; gap: 4px; }
 .rail-preview {

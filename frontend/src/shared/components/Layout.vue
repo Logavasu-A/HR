@@ -3,6 +3,8 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { refreshUnread, unreadCount } from '@/modules/notifications/services/notificationService'
 import { auth, companyHomePath, isEmployee } from '@/shared/auth'
+import { masterCategories } from '@/shared/masterData'
+import { canAccessPage, payrollPages } from '@/shared/pageAccess'
 import { useWorkspace } from '@/shared/workspaceContext'
 import { logout as endSession } from '@/modules/auth/services/authService'
 import { resources, selfResources } from '@/modules'
@@ -77,11 +79,17 @@ const groups = computed(() => {
     items.push({ group: 'My space', title: 'My payslips', path: '/my/payslips' })
   }
   for (const r of resources) {
-    if (!can(`${r.perm}:read`)) continue
-    items.push(r)
-    if (r.path === '/attendance') items.push({ group: 'Attendance', title: 'Monthly summary', path: '/attendance-summary' })
+    const permission = `${r.perm}:read`
+    if (!(owner ? can(permission) : canAccessPage(r.path, permission))) continue
+    const masterCategory = masterCategories[r.path]
+    items.push(masterCategory ? { ...r, group: 'Master Data', masterCategory } : r)
   }
-  if (can('payroll:read')) items.push({ group: 'Payroll', title: 'Payroll runs', path: '/payroll-runs' })
+  if (owner ? can('attendance:read') : canAccessPage('/attendance-summary', 'attendance:read')) {
+    items.push({ group: 'Attendance', title: 'Monthly summary', path: '/attendance-summary' })
+  }
+  if (owner ? can('payroll:read') : canAccessPage('/payroll-runs', 'payroll:read')) {
+    items.push({ group: 'Payroll', title: 'Payroll runs', path: '/payroll-runs' })
+  }
   if (!owner && auth.user?.workflows) {
     items.push({ group: 'Workflows', title: 'Approval inbox', path: '/approval-inbox' })
     if (['core', 'leave', 'attendance', 'payroll'].some(module => can(module + ':read'))) {
@@ -92,8 +100,9 @@ const groups = computed(() => {
   if (!owner && auth.user?.accessManagement && can('admin:read')) {
     items.push({ group: 'Administration', title: 'Access management', path: '/access-management' })
   }
+  if (!owner && can('recycle-bin:read')) items.push({ group: 'Administration', title: 'Recycle Bin', path: '/recycle-bin' })
 
-  const order = ['Overview', 'Platform', 'My space', 'Core HR', 'Leave', 'Attendance', 'Payroll', 'Recruitment', 'Expenses', 'Performance', 'Workflows', 'Administration']
+  const order = ['Overview', 'Platform', 'My space', 'Core HR', 'Leave', 'Attendance', 'Payroll', 'Recruitment', 'Expenses', 'Performance', 'Workflows', 'Master Data', 'Administration']
   const map = new Map(order.map((g) => [g, []]))
   items.forEach((i) => map.get(i.group)?.push(i))
   return [...map.entries()].filter(([, list]) => list.length).map(([name, list]) => ({ name, list }))
@@ -198,7 +207,7 @@ onUnmounted(() => {
             stroke-linejoin="round" aria-hidden="true"><path d="M4 21h16M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M10 8h4m-4 4h4m-3 9v-5h2v5"/></svg>
           <span class="company-badge-name">{{ companyName }}</span>
         </div>
-        <FinanceAccess v-if="!platform && (owner || can('payroll:read') || can('payroll:write') || auth.user?.permissions?.includes('employee-bank:read') || isEmployee())" />
+        <FinanceAccess v-if="!platform && (owner || payrollPages.some(path => canAccessPage(path, 'payroll:read')) || can('payroll:write') || auth.user?.permissions?.includes('employee-bank:read') || isEmployee())" />
         <router-link v-if="!owner && !platform" to="/notifications" class="bell" :aria-label="unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'" title="Notifications">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
           <span v-if="unreadCount > 0" class="count" aria-hidden="true">{{ unreadCount }}</span>

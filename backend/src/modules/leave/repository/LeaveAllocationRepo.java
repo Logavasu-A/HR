@@ -4,10 +4,10 @@ import modules.leave.model.LeaveAllocation;
 
 import java.util.List;
 
-import org.springframework.data.jpa.repository.JpaRepository;
+import shared.common.SearchableRepository;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface LeaveAllocationRepo extends JpaRepository<LeaveAllocation, Long> {
+public interface LeaveAllocationRepo extends SearchableRepository<LeaveAllocation> {
     List<LeaveAllocation> findByEmployeeId(Long employeeId);
 }

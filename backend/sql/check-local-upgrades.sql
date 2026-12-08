@@ -24,7 +24,16 @@ with required_objects(version, object_name, kind) as (
         ('13', 'platform_audit_event_action_recent_idx', 'index'),
         ('13', 'company_access_change_pending_queue_idx', 'index'),
         ('13', 'company_role_access_pending_queue_idx', 'index'),
-        ('14', 'company.company_code_uppercase_check', 'check')
+        ('14', 'company.company_code_uppercase_check', 'check'),
+        ('15', 'branch_recycle_list_idx', 'index'),
+        ('15', 'department_recycle_list_idx', 'index'),
+        ('15', 'designation_recycle_list_idx', 'index'),
+        ('15', 'shift_type_recycle_list_idx', 'index'),
+        ('15', 'leave_type_recycle_list_idx', 'index'),
+        ('15', 'expense_type_recycle_list_idx', 'index'),
+        ('15', 'employee.employee_branch_live_fk', 'foreign key'),
+        ('15', 'job_opening.job_opening_department_live_fk', 'foreign key'),
+        ('15', 'expense_claim_line.expense_claim_line_expense_type_live_fk', 'foreign key')
 ), core_objects as (
     select c.relname::text as object_name, c.relkind, c.relrowsecurity, c.relforcerowsecurity,
            c.oid, i.indisvalid
@@ -42,6 +51,11 @@ with required_objects(version, object_name, kind) as (
                    select from pg_catalog.pg_constraint k
                    where k.conrelid = c.oid and k.conname = split_part(r.object_name, '.', 2)
                      and k.contype = 'c' and k.convalidated
+               )
+               when 'foreign key' then exists (
+                   select from pg_catalog.pg_constraint k
+                   where k.conrelid = c.oid and k.conname = split_part(r.object_name, '.', 2)
+                     and k.contype = 'f' and k.convalidated
                )
            end, false) as present
     from required_objects r

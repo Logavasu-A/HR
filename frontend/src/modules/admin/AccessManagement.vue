@@ -7,12 +7,17 @@ import { errorMessage } from '@/shared/utils'
 import { resources, selfResources } from '@/modules'
 import PermissionTree from './PermissionTree.vue'
 import { actionLabel, buildPermissionTree } from './permissionHierarchy'
+import { canAccessPage, modulePermission, pagePath } from '@/shared/pageAccess'
+import { masterCategories } from '@/shared/masterData'
 
 const labels = {
   dashboard: 'Overview', core: 'Core HR', attendance: 'Attendance', leave: 'Leave',
   payroll: 'Payroll', recruitment: 'Recruitment', expense: 'Expenses',
   performance: 'Performance', admin: 'Administration', 'employee-bank': 'Employee banking',
   sensitive: 'Financial approvals',
+  'recycle-bin': 'Recycle Bin',
+  'master-data': 'Master Data management',
+  reports: 'Report printing',
 }
 const tabs = [['roles', 'Role permissions'], ['users', 'User access'], ['review', 'Access review']]
 const templates = {
@@ -54,7 +59,8 @@ let userRequest = 0
 const operations = computed(() => catalog.value.filter(permission =>
   !permission.startsWith('scope:') && !permission.endsWith('*')
   && (!permission.endsWith(':write') || permission.startsWith('employee-bank:'))
-  && (!permission.endsWith(':approve') || ['leave:approve', 'expense:approve', 'sensitive:approve'].includes(permission))))
+  && (!permission.endsWith(':approve') || modulePermission(permission)
+    || ['leave:approve', 'expense:approve', 'sensitive:approve'].includes(permission))))
 const permissionTree = computed(() => buildPermissionTree(resources, labels, operations.value, filter.value))
 const viewingOwnAccess = computed(() => userId.value !== '' && userId.value === String(auth.user?.id))
 const userEditRestriction = computed(() => {
@@ -75,7 +81,8 @@ const availableUsers = computed(() => {
 })
 const sensitiveRoles = computed(() => roles.value.map(role => ({
   name: role.name,
-  grants: operations.value.filter(permission => /^(admin|payroll|employee-bank|sensitive):/.test(permission)
+  grants: operations.value.filter(permission => (/^(admin|payroll|employee-bank|sensitive|recycle-bin|master-data|reports):/
+    .test(modulePermission(permission) || permission) || (modulePermission(permission) && masterCategories[pagePath(permission)]))
     && !role.permissions.some(value => value.startsWith('scope:')) && held(role.permissions, permission)),
 })).filter(role => role.grants.length))
 const roleDelta = computed(() => ({
@@ -89,30 +96,48 @@ const comparison = computed(() => {
   if (!other) return []
   return operations.value.filter(permission => held(roleValues.value, permission) !== held(other.permissions, permission))
 })
+function inRecordScope(permission) {
+  const scope = userAccess.value.recordScope
+  if (scope === 'COMPANY') return true
+  if (!['DEPARTMENT', 'BRANCH', 'DIRECT_REPORTS'].includes(scope)) return false
+  const [module, action] = (modulePermission(permission) || permission).split(':')
+  return (action === 'read' && ['core', 'attendance', 'leave', 'expense', 'performance'].includes(module))
+    || (['approve', 'reject'].includes(action) && ['leave', 'expense'].includes(module))
+}
+
+const previewPermissions = computed(() => {
+  if (!userAccess.value) return []
+  const permissions = new Set(userAccess.value.effective)
+  for (const [permission, effect] of Object.entries(changes.value)) {
+    permissions.delete(permission)
+    permissions.delete('!' + permission)
+    if (effect === 'DENY') permissions.add('!' + permission)
+    const role = userAccess.value.rolePermissions
+    if (inRecordScope(permission) && (effect === 'ALLOW' || (effect === 'INHERIT'
+      && (modulePermission(permission) ? role.includes(permission) : held(role, permission))))) {
+      permissions.add(permission)
+    }
+  }
+  return [...permissions]
+})
+
 const visiblePages = computed(() => {
   if (!userAccess.value) return []
-  const visible = permission => {
-    const next = changes.value[permission]
-    if (next === 'DENY') return false
-    const scope = userAccess.value.recordScope
-    const module = permission.split(':')[0]
-    if (scope !== 'COMPANY' && (!['DEPARTMENT', 'BRANCH', 'DIRECT_REPORTS'].includes(scope)
-      || !['core', 'attendance', 'leave', 'expense', 'performance'].includes(module))) return false
-    if (next === 'ALLOW') return true
-    return next === 'INHERIT' ? held(userAccess.value.rolePermissions, permission) : effective(permission)
-  }
+  const visible = permission => held(previewPermissions.value, permission)
   return [
     ...(visible('dashboard:read') ? ['Dashboard'] : []),
     ...(userSelection.value?.employee?.id
       ? ['Home', ...selfResources.map(resource => resource.title), 'My payslips'] : []),
-    ...resources.filter(resource => visible(resource.perm + ':read')).map(resource => resource.title),
-    ...(visible('attendance:read') ? ['Monthly summary'] : []),
-    ...(visible('payroll:read') ? ['Payroll runs'] : []),
+    ...resources.filter(resource => canAccessPage(resource.path, resource.perm + ':read', previewPermissions.value))
+      .map(resource => resource.title),
+    ...(canAccessPage('/attendance-summary', 'attendance:read', previewPermissions.value) ? ['Monthly summary'] : []),
+    ...(canAccessPage('/payroll-runs', 'payroll:read', previewPermissions.value) ? ['Payroll runs'] : []),
     ...(auth.user?.workflows ? ['Approval inbox',
       ...(['core', 'attendance', 'leave', 'payroll'].some(module => visible(module + ':read')) ? ['Reports'] : []),
       ...(visible('core:read') ? ['Employee lifecycle'] : []),
     ] : []),
     ...(visible('admin:read') ? ['Access management'] : []),
+    ...(visible('recycle-bin:read') ? ['Recycle Bin'] : []),
   ]
 })
 
@@ -181,7 +206,9 @@ function setScope(value) {
 function expandWildcard() {
   roleValues.value = [...new Set([
     ...roleValues.value.filter(permission => permission !== '*'),
-    ...operations.value.filter(permission => !permission.startsWith('employee-bank:') && permission !== 'sensitive:approve'),
+    ...operations.value.filter(permission => !modulePermission(permission)
+      && !/^(employee-bank|recycle-bin|reports|master-data):/.test(permission)
+      && permission !== 'sensitive:approve'),
   ])]
 }
 
@@ -210,12 +237,18 @@ function selectOverride(permission, effect) {
 }
 
 function held(values, permission) {
+  const parent = modulePermission(permission)
+  if (parent) return canAccessPage(pagePath(permission), parent, values)
   return (permission.startsWith('employee-bank:') || permission === 'sensitive:approve')
     ? values.includes(permission) && !values.includes('!' + permission)
     : grants(values, permission)
 }
 
-function effective(permission) { return held(userAccess.value?.effective || [], permission) }
+function effective(permission) { return held(previewPermissions.value, permission) }
+
+function roleChecked(permission) {
+  return modulePermission(permission) ? roleValues.value.includes(permission) : held(roleValues.value, permission)
+}
 
 async function run(action) {
   if (busy.value) return
@@ -363,17 +396,17 @@ onMounted(() => run(async () => {
         <button type="button" class="btn small" :disabled="!editRole || busy" @click="expandWildcard">Convert to individual permissions</button>
       </div>
       <label class="access-filter">Filter actions<input v-model="filter" type="search" placeholder="Page, module, or action" /></label>
-      <p class="permission-note">Pages in the same module can share a permission. Changing a shared action updates every page that uses it.</p>
+      <p class="permission-note">Select individual page actions for a limited role. Use Whole module for shared grants. Master Data rules also apply to master records.</p>
       <p v-if="filter.trim() && !permissionTree.length" role="status">No matching pages or actions.</p>
       <PermissionTree :nodes="permissionTree" :searching="Boolean(filter.trim())">
         <template #actions="{ page }">
           <div class="access-options">
           <label v-for="permission in page.permissions" :key="permission" class="access-chip" :title="permission">
-            <input type="checkbox" :checked="held(roleValues, permission)"
+            <input type="checkbox" :checked="roleChecked(permission)"
               :aria-label="page.title + ' ' + actionLabel(permission)"
               :disabled="!editRole || busy || roleValues.includes('*')"
               @change="toggleRolePermission(permission, $event.target.checked)" />
-            {{ actionLabel(permission) }}
+            {{ actionLabel(permission) }}<small v-if="modulePermission(permission) && !roleChecked(permission) && held(roleValues, permission)"> · From module</small>
           </label>
           </div>
         </template>
@@ -440,11 +473,11 @@ onMounted(() => run(async () => {
             <li v-if="!visiblePages.length">No role-controlled workspace pages.</li>
           </ul>
         </details>
-        <p class="permission-note">Pages can share a module permission. Allow entire module stages every action in that module, including actions hidden by the filter. The assigned record scope still applies.</p>
+        <p class="permission-note">Set Allow or Deny on individual page actions. Allow entire module stages module-wide grants. Existing page denials and the user’s record scope still apply.</p>
         <p v-if="filter.trim() && !permissionTree.length" role="status">No matching pages or actions.</p>
         <PermissionTree :nodes="permissionTree" :searching="Boolean(filter.trim())">
           <template #module-actions="{ module }">
-            <button v-if="editUser" type="button" class="btn small tonal"
+            <button v-if="editUser && !['recycle-bin', 'reports', 'master-data'].includes(module.key)" type="button" class="btn small tonal"
               :aria-label="'Allow entire ' + module.title + ' module'"
               :disabled="busy || modulePermissions(module.key).every(permission => overrideChoice(permission) === 'ALLOW')"
               @click="allowModule(module.key)">Allow entire module</button>

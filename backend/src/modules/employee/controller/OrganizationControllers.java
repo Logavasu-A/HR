@@ -1,5 +1,8 @@
 package modules.employee.controller;
 
+import modules.admin.service.MasterRecycleBin;
+import modules.admin.service.RecyclableMasterController;
+
 import modules.employee.model.Branch;
 import modules.employee.model.Department;
 import modules.employee.model.Designation;
@@ -10,31 +13,30 @@ import modules.employee.repository.DesignationRepo;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import shared.common.CrudController;
 
 public class OrganizationControllers {
 
     @RestController
     @RequestMapping("/api/core/branches")
-    public static class Branches extends CrudController<Branch> {
-        public Branches(BranchRepo repo) {
-            super(repo);
+    public static class Branches extends RecyclableMasterController<Branch> {
+        public Branches(BranchRepo repo, MasterRecycleBin bin) {
+            super(repo, bin, MasterRecycleBin.Kind.BRANCH, "name", "description");
         }
     }
 
     @RestController
     @RequestMapping("/api/core/departments")
-    public static class Departments extends CrudController<Department> {
-        public Departments(DepartmentRepo repo) {
-            super(repo);
+    public static class Departments extends RecyclableMasterController<Department> {
+        public Departments(DepartmentRepo repo, MasterRecycleBin bin) {
+            super(repo, bin, MasterRecycleBin.Kind.DEPARTMENT, "name", "description");
         }
     }
 
     @RestController
     @RequestMapping("/api/core/designations")
-    public static class Designations extends CrudController<Designation> {
-        public Designations(DesignationRepo repo) {
-            super(repo);
+    public static class Designations extends RecyclableMasterController<Designation> {
+        public Designations(DesignationRepo repo, MasterRecycleBin bin) {
+            super(repo, bin, MasterRecycleBin.Kind.DESIGNATION, "name", "description");
         }
     }
 }

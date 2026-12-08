@@ -5,9 +5,12 @@ import { errorMessage, MONTHS } from '@/shared/utils'
 import { useWorkspace } from '@/shared/workspaceContext'
 import DataTable from '@/shared/components/DataTable.vue'
 import PaginationBar from '@/shared/components/PaginationBar.vue'
+import ReportPrintPreview from '@/shared/components/ReportPrintPreview.vue'
+import { authorizeReportPrint, canPrintReport } from '@/shared/reportPrintAccess'
 
 const now = new Date()
-const { api } = useWorkspace()
+const workspace = useWorkspace()
+const { api } = workspace
 const year = ref(now.getFullYear())
 const month = ref(now.getMonth() + 1)
 const rows = ref([])
@@ -15,6 +18,10 @@ const error = ref('')
 const loading = ref(false)
 const page = ref(0)
 const pageSize = ref(20)
+const printReport = ref(null)
+const loadedPeriod = ref('')
+const printing = ref(false)
+let loadRevision = 0
 
 const columns = [
   { key: 'employeeCode', label: 'Employee' },
@@ -46,16 +53,46 @@ const summaryStats = computed(() => {
 })
 
 async function load() {
+  const revision = ++loadRevision
+  const reportYear = year.value
+  const reportMonth = month.value
   loading.value = true
   error.value = ''
   try {
-    const data = await getMonthlySummary(year.value, month.value, api)
+    const data = await getMonthlySummary(reportYear, reportMonth, api)
+    if (revision !== loadRevision) return
     rows.value = Array.isArray(data) ? data : (data?.employees || [])
+    loadedPeriod.value = `${MONTHS[reportMonth - 1]} ${reportYear}`
     page.value = 0
   } catch (e) {
-    error.value = errorMessage(e)
+    if (revision === loadRevision) error.value = errorMessage(e)
   } finally {
-    loading.value = false
+    if (revision === loadRevision) loading.value = false
+  }
+}
+
+async function preparePrint(all) {
+  if (printing.value || loading.value || !canPrintReport('attendance', workspace)) return
+  const snapshot = {
+    title: 'Monthly attendance summary',
+    filters: `${loadedPeriod.value} · ${all ? 'All employees in this report' : `Table page ${page.value + 1}`}`,
+    columns: columns.map(column => column.key === 'employeeCode' ? { ...column, key: 'employeeLabel' } : column),
+    rows: (all ? rows.value : pagedRows.value).map(row => ({
+      ...row, employeeLabel: [row.employeeCode, row.name ?? row.employeeName].filter(Boolean).join(' · '),
+      PRESENT: row.PRESENT ?? row.present ?? 0, ABSENT: row.ABSENT ?? row.absent ?? 0,
+      HALF_DAY: row.HALF_DAY ?? row.halfDay ?? 0, ON_LEAVE: row.ON_LEAVE ?? row.onLeave ?? 0,
+      WORK_FROM_HOME: row.WORK_FROM_HOME ?? row.workFromHome ?? 0,
+    })),
+    landscape: true,
+  }
+  printing.value = true
+  try {
+    await authorizeReportPrint('attendance', workspace)
+    printReport.value = snapshot
+  } catch (failure) {
+    error.value = errorMessage(failure)
+  } finally {
+    printing.value = false
   }
 }
 
@@ -111,6 +148,10 @@ onMounted(load)
     </div>
 
     <div v-if="error" class="alert">{{ error }}</div>
+    <div v-if="rows.length && canPrintReport('attendance', workspace)" class="print-actions">
+      <button class="btn small" type="button" :disabled="loading || printing" @click="preparePrint(false)">Print current page</button>
+      <button class="btn small" type="button" :disabled="loading || printing" @click="preparePrint(true)">Print all filtered results</button>
+    </div>
 
     <DataTable
       :columns="columns"
@@ -177,10 +218,12 @@ onMounted(load)
         />
       </template>
     </DataTable>
+    <ReportPrintPreview v-if="printReport" :report="printReport" @close="printReport = null" />
   </div>
 </template>
 
 <style scoped>
+.print-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-end: 12px; }
 .period-filters-bar {
   display: inline-flex;
   align-items: center;

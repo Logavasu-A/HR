@@ -30,11 +30,11 @@ import shared.security.CurrentUser;
 @ConditionalOnProperty(name = "app.workflows.enabled", havingValue = "true")
 public class ApprovalInbox {
     private static final List<InboxSource> SOURCES = List.of(
-            new InboxSource("leave", "leave", "leave_application", "Leave application",
+            new InboxSource("leave", "page-leave-applications", "leave", "leave_application", "Leave application",
                     "concat(r.from_date, ' to ', r.to_date)"),
-            new InboxSource("expense", "expense", "expense_claim", "Expense claim",
+            new InboxSource("expense", "page-expense-claims", "expense", "expense_claim", "Expense claim",
                     "concat(r.claim_date, ' · ', coalesce(r.total_amount::text, ''), ' ', c.currency)"),
-            new InboxSource("expense", "advance", "employee_advance", "Employee advance",
+            new InboxSource("expense", "page-employee-advances", "advance", "employee_advance", "Employee advance",
                     "concat(r.advance_date, ' · ', r.amount, ' ', c.currency)"));
     private final JdbcTemplate jdbc;
 
@@ -45,7 +45,7 @@ public class ApprovalInbox {
     public record Delegation(@NotNull Long delegateId, @NotBlank @Pattern(regexp = "leave|expense") String module,
                              @NotNull OffsetDateTime expiresAt, @NotBlank @Size(max = 300) String reason) {}
     public record Reminder(@NotNull OffsetDateTime dueAt) {}
-    private record InboxSource(String module, String kind, String table, String title, String detail) {}
+    private record InboxSource(String module, String permissionGroup, String kind, String table, String title, String detail) {}
 
     @GetMapping("/inbox")
     public Map<String, Object> inbox() {
@@ -53,8 +53,8 @@ public class ApprovalInbox {
         var scope = CompanyRecordScope.of(user.permissions());
         var items = new ArrayList<Map<String, Object>>();
         for (var source : SOURCES) {
-            String approvePermission = source.module() + ":approve";
-            String rejectPermission = source.module() + ":reject";
+            String approvePermission = source.permissionGroup() + ":approve";
+            String rejectPermission = source.permissionGroup() + ":reject";
             boolean approve = scope.allows(source.module(), "approve") && user.can(approvePermission);
             boolean reject = scope.allows(source.module(), "reject") && user.can(rejectPermission);
             if (!approve && !reject) continue;
@@ -176,7 +176,8 @@ public class ApprovalInbox {
     private List<String> delegatable() {
         var user = CurrentUser.get();
         if (CompanyRecordScope.of(user.permissions()) != CompanyRecordScope.COMPANY) return List.of();
-        return List.of("leave", "expense").stream().filter(module -> user.canDirectly(module + ":approve")
-                || user.canDirectly(module + ":reject")).toList();
+        return List.of("leave", "expense").stream()
+                .filter(module -> shared.security.PageAccess.mayDelegate(user, module + ":approve")
+                        || shared.security.PageAccess.mayDelegate(user, module + ":reject")).toList();
     }
 }

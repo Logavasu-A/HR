@@ -19,7 +19,8 @@ public record AuthUser(Long id, String username, Long employeeId, String role, S
         return grants(permissions, permission, true);
     }
 
-    private static boolean grants(Set<String> permissions, String permission, boolean allowDelegation) {
+    static boolean grants(Set<String> permissions, String permission, boolean allowDelegation) {
+        if (PageAccess.isPagePermission(permission)) return PageAccess.grants(permissions, permission, allowDelegation);
         if (permissions.contains("!" + permission)) return false;
         if (allowDelegation && permissions.contains("@" + permission)) return true;
         if (permission.endsWith(":*") || "*".equals(permission)) {

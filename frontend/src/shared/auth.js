@@ -40,6 +40,7 @@ export function can(permission) {
 
 export function grants(perms, permission) {
   if (perms.includes(`!${permission}`)) return false
+  if (/^(recycle-bin|reports|master-data):/.test(permission)) return perms.includes(permission)
   if (perms.includes('*') || perms.includes(permission) || perms.includes(`@${permission}`)) return true
   const [module, action] = permission.split(':')
   if (perms.includes(`${module}:*`)) return true

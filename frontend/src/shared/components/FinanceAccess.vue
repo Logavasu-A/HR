@@ -1,4 +1,5 @@
 <script setup>
+import { confirmAction } from '@/shared/confirmation'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useWorkspace } from '@/shared/workspaceContext'
 import { financeChallenges } from '@/shared/financeAccess'
@@ -91,18 +92,16 @@ function openQueue() {
   loadQueue()
 }
 
-async function decide(row, approved) {
-  if (!window.confirm(approved ? 'Approve this financial change?' : 'Reject this financial change?')) return
-  queueBusy.value = true
-  queueError.value = ''
-  try {
+function decide(row, approved) {
+  const label = approved ? 'Approve' : 'Reject'
+  confirmAction({
+    title: label + ' financial change?', message: row.method + ' ' + row.path.replace('/api/', ''),
+    confirmLabel: label, danger: !approved,
+    success: approved ? 'Financial change approved.' : 'Financial change rejected.',
+  }, async () => {
     await api.post(`/sensitive/approvals/${row.id}/decision`, { approved })
     await loadQueue()
-  } catch (failure) {
-    queueError.value = failure.response?.data?.message || failure.message
-  } finally {
-    queueBusy.value = false
-  }
+  })
 }
 
 onMounted(() => financeChallenges.addEventListener('finance-challenge', challenge))

@@ -1,15 +1,17 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, useId } from 'vue'
 
-defineProps({
+const props = defineProps({
   title: { type: String, required: true },
   form: { type: Boolean, default: false },
   printable: { type: Boolean, default: false },
+  busy: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['dismiss', 'submit'])
 const dialog = ref(null)
 const titleId = useId()
+const dismiss = () => { if (!props.busy) emit('dismiss') }
 
 onMounted(() => dialog.value.showModal())
 onBeforeUnmount(() => dialog.value.close())
@@ -22,8 +24,8 @@ onBeforeUnmount(() => dialog.value.close())
       class="modal"
       :class="{ printable }"
       :aria-labelledby="titleId"
-      @cancel.prevent="emit('dismiss')"
-      @click.self="emit('dismiss')"
+      @cancel.prevent="dismiss"
+      @click.self="dismiss"
     >
       <component :is="form ? 'form' : 'div'" class="modal-panel" @submit.prevent="emit('submit')">
         <header class="modal-head">
@@ -32,7 +34,8 @@ onBeforeUnmount(() => dialog.value.close())
             type="button"
             class="modal-close-btn"
             aria-label="Close dialog"
-            @click="emit('dismiss')"
+            :disabled="busy"
+            @click="dismiss"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"></line>

@@ -2,9 +2,9 @@ package modules.leave.repository;
 
 import modules.leave.model.LeaveType;
 
-import org.springframework.data.jpa.repository.JpaRepository;
+import shared.common.SearchableRepository;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface LeaveTypeRepo extends JpaRepository<LeaveType, Long> {
+public interface LeaveTypeRepo extends SearchableRepository<LeaveType> {
 }

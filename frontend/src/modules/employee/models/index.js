@@ -2,7 +2,7 @@ import { opts, nameAndDescription } from '@/shared/modelHelpers'
 
 export default [
   {
-    path: '/employees', group: 'Core HR', title: 'Employees', perm: 'core', endpoint: '/core/employees',
+    path: '/employees', printable: true, group: 'Core HR', title: 'Employees', perm: 'core', endpoint: '/core/employees',
     columns: [
       { key: 'employeeCode', label: 'Code' },
       { key: 'fullName', label: 'Name' },
@@ -39,17 +39,17 @@ export default [
     ],
   },
   {
-    path: '/departments', group: 'Core HR', title: 'Departments', perm: 'core', endpoint: '/core/departments',
+    path: '/departments', printable: true, recyclable: true, group: 'Core HR', title: 'Departments', perm: 'core', endpoint: '/core/departments',
     columns: [{ key: 'name', label: 'Name' }, { key: 'description', label: 'Description' }],
     fields: nameAndDescription,
   },
   {
-    path: '/designations', group: 'Core HR', title: 'Designations', perm: 'core', endpoint: '/core/designations',
+    path: '/designations', printable: true, recyclable: true, group: 'Core HR', title: 'Designations', perm: 'core', endpoint: '/core/designations',
     columns: [{ key: 'name', label: 'Name' }, { key: 'description', label: 'Description' }],
     fields: nameAndDescription,
   },
   {
-    path: '/branches', group: 'Core HR', title: 'Branches', perm: 'core', endpoint: '/core/branches',
+    path: '/branches', printable: true, recyclable: true, group: 'Core HR', title: 'Branches', perm: 'core', endpoint: '/core/branches',
     columns: [{ key: 'name', label: 'Name' }, { key: 'description', label: 'Description' }],
     fields: nameAndDescription,
   },

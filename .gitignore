@@ -3,6 +3,12 @@
 /frontend/dist/
 /frontend/.vite/
 
+# Temporary Maven descriptors for local verification builds
+/backend/pom.search-check.xml
+/backend/pom.page-access-check.xml
+/backend/pom.all-list-search-check.xml
+/backend/pom.workflow-verification.xml
+
 # Installed dependencies
 /frontend/node_modules/
 

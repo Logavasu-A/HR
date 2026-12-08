@@ -1,5 +1,8 @@
 package modules.attendance.controller;
 
+import modules.admin.service.MasterRecycleBin;
+import modules.admin.service.RecyclableMasterController;
+
 import modules.attendance.model.Attendance;
 import modules.attendance.model.ShiftType;
 import modules.attendance.repository.AttendanceRepo;
@@ -24,9 +27,9 @@ public class AttendanceControllers {
 
     @RestController
     @RequestMapping("/api/attendance/shifts")
-    public static class Shifts extends CrudController<ShiftType> {
-        public Shifts(ShiftTypeRepo repo) {
-            super(repo);
+    public static class Shifts extends RecyclableMasterController<ShiftType> {
+        public Shifts(ShiftTypeRepo repo, MasterRecycleBin bin) {
+            super(repo, bin, MasterRecycleBin.Kind.SHIFT, "name", "startTime", "endTime", "graceMinutes");
         }
     }
 
@@ -56,6 +59,13 @@ public class AttendanceControllers {
             LocalDate today = LocalDate.now();
             return attendance.findByAttendanceDateBetweenOrderByAttendanceDateDesc(
                     today.minusMonths(2), today.plusMonths(1),
+                    PageResponse.pageable(pageable.getPageNumber(), pageable.getPageSize()));
+        }
+
+        @Override
+        protected Page<Attendance> searchPage(String term, Pageable pageable) {
+            LocalDate today = LocalDate.now();
+            return attendance.search(today.minusMonths(2), today.plusMonths(1), term,
                     PageResponse.pageable(pageable.getPageNumber(), pageable.getPageSize()));
         }
 

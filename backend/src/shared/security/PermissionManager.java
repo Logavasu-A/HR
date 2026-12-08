@@ -44,8 +44,21 @@ public class PermissionManager implements AuthorizationManager<RequestAuthorizat
         }
         String module = seg[2];
         String method = context.getRequest().getMethod();
+        if ("recycle-bin".equals(module)) {
+            boolean read = CurrentUser.hasExplicitPermission("recycle-bin:read");
+            boolean allowed = ("GET".equals(method) || "HEAD".equals(method)) ? read
+                    : "POST".equals(method) && read && CurrentUser.hasExplicitPermission("recycle-bin:restore");
+            return new AuthorizationDecision(allowed);
+        }
         String action;
         String last = seg[seg.length - 1];
+        String path = context.getRequest().getServletPath();
+        if (path.matches("/api/(core|attendance|leave|expense|payroll)/print-preview")) {
+            String permission = "payroll".equals(module) ? "reports:payroll-print" : "reports:print";
+            return new AuthorizationDecision("GET".equals(method)
+                    && scope.allows(module, "read") && user.can(module + ":read")
+                    && user.permissions().contains(permission) && !user.permissions().contains("!" + permission));
+        }
         if ("GET".equals(method) || "HEAD".equals(method)) {
             action = "read";
         } else if ("POST".equals(method) && RECORD_ACTIONS.contains(last)) {
@@ -58,12 +71,13 @@ public class PermissionManager implements AuthorizationManager<RequestAuthorizat
                 default -> "write";
             };
         }
-        if (scope != CompanyRecordScope.COMPANY) {
-            if (context.getRequest().getServletPath().contains("/bank-details")) return new AuthorizationDecision(false);
+        if (path.contains("/bank-details") && (scope != CompanyRecordScope.COMPANY || !user.can("core:" + action))) {
+            return new AuthorizationDecision(false);
         }
         if ("POST".equals(method) && context.getRequest().getServletPath().matches("/api/admin/users/[0-9]+/access(/role)?")) action = "update";
         if ("admin".equals(module) && "POST".equals(method) && "decision".equals(last)) action = "read";
         if ("POST".equals(method) && "/api/admin/access/roles".equals(context.getRequest().getServletPath())) action = "read";
-        return new AuthorizationDecision(scope.allows(module, action) && user.can(module + ":" + action));
+        return new AuthorizationDecision(scope.allows(module, action) && PageAccess.allowsRequest(user, seg, action)
+                && (!MasterDataAccess.matches(path) || MasterDataAccess.allows(user.permissions(), action)));
     }
 }

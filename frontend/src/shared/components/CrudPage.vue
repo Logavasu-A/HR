@@ -1,5 +1,10 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { confirmAction } from '@/shared/confirmation'
+import { collectReportRows } from '@/shared/reportPages'
+import ReportPrintPreview from './ReportPrintPreview.vue'
+import { canAccessPage } from '@/shared/pageAccess'
+import { authorizeReportPrint, canPrintReport } from '@/shared/reportPrintAccess'
 import { useRouter } from 'vue-router'
 import { useWorkspace } from '@/shared/workspaceContext'
 import { errorMessage, getPath, money, pretty } from '@/shared/utils'
@@ -15,9 +20,15 @@ const workspace = useWorkspace()
 const { api, can } = workspace
 
 const rows = ref([])
+const selectedIds = ref([])
+const printReport = ref(null)
+const printing = ref(false)
+const printError = ref('')
 const loading = ref(true)
 const error = ref('')
 const search = ref('')
+const appliedSearch = ref('')
+let searchTimer
 const page = ref(0)
 const pageSize = ref(20)
 const totalElements = ref(0)
@@ -34,15 +45,21 @@ const refOptions = reactive({})
 
 // ---- what this user may do on this screen ----
 const flag = (name, action) => props.config[name] !== false
-  && (props.config.perm ? can(`${props.config.perm}:${action}`) : props.config[name] === true)
+  && (props.config.perm ? allowsAction(action) : props.config[name] === true)
 const canCreate = computed(() => flag('create', 'create'))
 const canEdit = computed(() => flag('edit', 'update'))
 const canRemove = computed(() => flag('remove', 'delete'))
 
+function allowsAction(action) {
+  const permission = `${props.config.perm}:${action}`
+  return workspace.owner ? can(permission) : canAccessPage(props.config.path, permission)
+}
+
 function actionAllowed(action, row) {
   if (!action.perm) return true
+  if (!action.path) return can(action.perm)
   const verb = action.path(row).split('/').at(-1)
-  return can(`${action.perm.split(':')[0]}:${verb}`)
+  return allowsAction(verb)
 }
 
 const rowActions = (row) =>
@@ -84,13 +101,61 @@ function badgeClass(col, row) {
   return v ? `badge ${String(v).toLowerCase()}` : ''
 }
 
-const filtered = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  if (!q) return rows.value
-  return rows.value.filter((row) =>
-    props.config.columns.some((c) => String(cell(c, row)).toLowerCase().includes(q)),
-  )
+const searchPending = computed(() => search.value.trim() !== appliedSearch.value)
+const tableBusy = computed(() => loading.value || searchPending.value)
+watch([page, pageSize, search], () => { selectedIds.value = [] })
+
+function applySearch() {
+  if (!searchPending.value) return
+  appliedSearch.value = search.value.trim()
+  page.value = 0
+  load()
+}
+
+watch(search, () => {
+  clearTimeout(searchTimer)
+  if (searchPending.value) searchTimer = setTimeout(applySearch, 250)
 })
+
+function listParams(page, size, query = appliedSearch.value) {
+  return query ? { page, size, q: query } : { page, size }
+}
+
+async function preparePrint(mode) {
+  if (tableBusy.value || printing.value || !canPrintReport(props.config.perm, workspace)) return
+  printing.value = true
+  printError.value = ''
+  const query = search.value.trim()
+  const currentPage = page.value + 1
+  const selection = [...selectedIds.value]
+  let records = rows.value
+  try {
+    await authorizeReportPrint(props.config.perm, workspace)
+    if (mode === 'all') {
+      records = await collectReportRows(async (page, size) => (
+        await api.get(props.config.endpoint, { params: listParams(page, size, query) })
+      ).data)
+    }
+    if (mode === 'selected') records = records.filter(row => selection.includes(row.id))
+    if (!records.length) {
+      printError.value = 'No records match this print selection.'
+      return
+    }
+    printReport.value = {
+      title: props.config.title,
+      filters: [query ? `Search “${query}”` : 'No search filter',
+        { all: 'All matching records', selected: 'Selected records', page: `Table page ${currentPage}` }[mode]].join(' · '),
+      columns: props.config.columns.map(column => ({ ...column, money: false })),
+      rows: records.map(row => Object.fromEntries(props.config.columns.map(column => [column.key, cell(column, row)]))),
+      landscape: props.config.columns.length >= 6,
+      flat: true,
+    }
+  } catch (failure) {
+    printError.value = errorMessage(failure)
+  } finally {
+    printing.value = false
+  }
+}
 
 async function load() {
   const request = ++latestLoad
@@ -98,7 +163,7 @@ async function load() {
   error.value = ''
   try {
     const { data } = await api.get(props.config.endpoint, {
-      params: { page: page.value, size: pageSize.value },
+      params: listParams(page.value, pageSize.value),
     })
     if (request !== latestLoad) return
     if (Array.isArray(data)) {
@@ -116,12 +181,16 @@ async function load() {
         return
       }
     } else {
-      rows.value = []
-      totalElements.value = 0
-      totalPages.value = 0
+      throw new Error('The server returned an invalid record list.')
     }
   } catch (e) {
-    if (request === latestLoad) error.value = errorMessage(e)
+    if (request === latestLoad) {
+      rows.value = []
+      selectedIds.value = []
+      totalElements.value = 0
+      totalPages.value = 0
+      error.value = errorMessage(e)
+    }
   } finally {
     if (request === latestLoad) loading.value = false
   }
@@ -214,40 +283,36 @@ async function save() {
   }
 }
 
-async function remove(row) {
-  if (!window.confirm('Delete this record? This cannot be undone.')) return
-  error.value = ''
-  try {
+function remove(row) {
+  const name = row.fullName || row.name || row.title || row.employeeCode || '#' + row.id
+  const recyclable = props.config.recyclable
+  confirmAction({
+    title: recyclable ? 'Move to Recycle Bin?' : 'Delete record?',
+    message: props.config.title + ' · ' + name + (recyclable ? ' can be restored by an authorized user.' : '. This action cannot be undone.'),
+    confirmLabel: recyclable ? 'Move to Recycle Bin' : 'Delete',
+    danger: true, success: recyclable ? 'Record moved to the Recycle Bin.' : 'Record deleted.',
+  }, async () => {
     await api.delete(`${props.config.endpoint}/${row.id}`)
     await load()
-  } catch (e) {
-    error.value = errorMessage(e)
-  }
+  })
 }
 
 async function runAction(action, row) {
   if (action.route) return router.push(action.route(row, workspace))
-  if (action.confirm && !window.confirm(action.confirm)) return
-  let body = {}
-  if (action.ask) {
-    const { label, key, required, number, min, max, integer } = action.ask
-    const answer = window.prompt(label, '')
-    if (answer === null) return
-    if (required && answer.trim() === '') {
-      error.value = 'Enter a value to continue.'
-      return
-    }
-    const value = number ? Number(answer) : answer
-    if (number && (!Number.isFinite(value) || (integer && !Number.isInteger(value)) || value < min || value > max)) {
-      error.value = `Enter ${integer ? 'a whole number' : 'a number'} between ${min} and ${max}.`
-      return
-    }
-    body = { [key]: value }
+  const execute = async value => {
+    await api.post(action.path(row), action.ask ? { [action.ask.key]: value } : {})
+    await load()
+  }
+  if (action.confirm || action.ask) {
+    confirmAction({
+      title: action.label, message: action.confirm, ask: action.ask,
+      confirmLabel: action.label, danger: action.danger,
+    }, execute)
+    return
   }
   error.value = ''
   try {
-    await api.post(action.path(row), body)
-    await load()
+    await execute()
   } catch (e) {
     error.value = errorMessage(e)
   }
@@ -258,11 +323,17 @@ watch(
   () => {
     page.value = 0
     search.value = ''
+    appliedSearch.value = ''
+    clearTimeout(searchTimer)
     load()
   },
 )
 
 onMounted(load)
+onBeforeUnmount(() => {
+  clearTimeout(searchTimer)
+  latestLoad++
+})
 </script>
 
 <template>
@@ -273,7 +344,8 @@ onMounted(load)
       </div>
       <div class="spacer"></div>
       <div class="crud-toolbar">
-        <input v-model="search" class="search" type="search" placeholder="Search records…" aria-label="Search this page" />
+        <input v-model="search" class="search" type="search"
+          placeholder="Search all records…" aria-label="Search all records" maxlength="120" @keydown.enter="applySearch" />
         <button v-if="canCreate" class="btn primary" @click="openForm(null)">
           <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true">
             <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/>
@@ -283,17 +355,25 @@ onMounted(load)
       </div>
     </div>
     <div v-if="error" class="alert">{{ error }}</div>
+    <div v-if="config.printable && totalElements && canPrintReport(config.perm, workspace)" class="crud-print-actions" :aria-busy="printing">
+      <button class="btn small" type="button" :disabled="tableBusy || printing || !rows.length" @click="preparePrint('page')">Print current page</button>
+      <button class="btn small" type="button" :disabled="tableBusy || printing" @click="preparePrint('all')">Print all filtered results</button>
+      <button v-if="selectedIds.length" class="btn small" type="button" :disabled="tableBusy || printing" @click="preparePrint('selected')">Print selected records</button>
+    </div>
+    <p v-if="printError" class="alert" role="alert">{{ printError }}</p>
 
     <DataTable
       :columns="config.columns"
-      :rows="filtered"
-      :loading="loading"
+      :rows="rows"
+      :loading="tableBusy"
+      :selectable="config.printable === true && canPrintReport(config.perm, workspace)"
+      v-model:selected-ids="selectedIds"
       :has-actions="hasActionColumn"
       :format-cell="cell"
       :badge-class="badgeClass"
       :is-short="isShort"
-      :empty-icon="rows.length ? 'search' : 'records'"
-      :empty-text="rows.length ? 'Nothing matches the search.' : 'No records yet.'"
+      :empty-icon="search.trim() ? 'search' : 'records'"
+      :empty-text="error ? 'Records could not be loaded.' : search.trim() ? 'Nothing matches the search.' : 'No records yet.'"
       :aria-label="config.title"
     >
       <template v-if="hasActionColumn" #actions="{ row }">
@@ -301,18 +381,18 @@ onMounted(load)
       </template>
       <template #footer>
         <PaginationBar
-          v-if="!loading && totalElements > 0"
+          v-if="!tableBusy && totalElements > 0"
           :page="page"
           :page-size="pageSize"
           :total-elements="totalElements"
           :total-pages="totalPages"
-          :loading="loading"
-          :filtered-count="search.trim() ? filtered.length : null"
+          :loading="tableBusy"
           @update:page="onPageChange"
           @update:page-size="onPageSizeChange"
         />
       </template>
     </DataTable>
+    <ReportPrintPreview v-if="printReport" :report="printReport" @close="printReport = null" />
 
     <AppDialog
       v-if="showForm"
@@ -384,3 +464,7 @@ onMounted(load)
     </AppDialog>
   </div>
 </template>
+
+<style scoped>
+.crud-print-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-end: 12px; }
+</style>

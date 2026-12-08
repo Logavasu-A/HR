@@ -37,7 +37,9 @@ public enum CompanyRecordScope {
         var allowed = TEAM_READS.stream().flatMap(module -> java.util.stream.Stream.of("read", "approve", "reject")
                 .filter(action -> allows(module, action)).map(action -> module + ":" + action))
                 .filter(permission -> AuthUser.grants(permissions, permission));
-        return java.util.stream.Stream.concat(allowed, permissions.stream().filter(permission -> permission.startsWith("!")))
+        return java.util.stream.Stream.concat(allowed, permissions.stream().filter(permission -> permission.startsWith("!")
+                        || PageAccess.allowedByScope(permission, this)
+                        || (permission.equals("reports:print") && allows("attendance", "read"))))
                 .collect(Collectors.toUnmodifiableSet());
     }
 
@@ -50,7 +52,7 @@ public enum CompanyRecordScope {
         if (!abacEnabled || CurrentUser.isPlatformWorkspace()) return;
         var actor = CurrentUser.get();
         if (permissions.stream().anyMatch(permission ->
-                !permission.startsWith("scope:") && !actor.canDirectly(permission))) {
+                !permission.startsWith("scope:") && !PageAccess.mayDelegate(actor, permission))) {
             throw ApiException.forbidden("You cannot administer permissions you do not hold.");
         }
     }

@@ -5,7 +5,6 @@ import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,17 +21,22 @@ import jakarta.validation.Valid;
  */
 public abstract class CrudResourceController<T extends BaseEntity> {
 
-    protected final JpaRepository<T, Long> repo;
+    protected final SearchableRepository<T> repo;
+    private final String[] searchFields;
 
-    protected CrudResourceController(JpaRepository<T, Long> repo) {
+    protected CrudResourceController(SearchableRepository<T> repo, String... searchFields) {
         this.repo = repo;
+        this.searchFields = searchFields.clone();
     }
 
     @GetMapping
     public Object list(@RequestParam(required = false) Integer page,
-                       @RequestParam(defaultValue = "20") int size) {
+                       @RequestParam(defaultValue = "20") int size,
+                       @RequestParam(defaultValue = "") String q) {
+        String term = ListSearch.term(q);
         if (page != null) {
-            return PageResponse.of(findPage(PageResponse.pageable(page, size, defaultSort())));
+            Pageable paging = PageResponse.pageable(page, size, defaultSort());
+            return PageResponse.of(term.isEmpty() ? findPage(paging) : searchPage(term, paging));
         }
         return findAll();
     }
@@ -74,6 +78,11 @@ public abstract class CrudResourceController<T extends BaseEntity> {
 
     protected Page<T> findPage(Pageable pageable) {
         return repo.findAll(pageable);
+    }
+
+    protected Page<T> searchPage(String term, Pageable pageable) {
+        if (searchFields.length == 0) return findPage(pageable);
+        return repo.findAll(ListSearch.matches(term, searchFields), pageable);
     }
 
     protected List<T> findAll() {

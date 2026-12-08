@@ -2,9 +2,9 @@ package modules.employee.repository;
 
 import modules.employee.model.Department;
 
-import org.springframework.data.jpa.repository.JpaRepository;
+import shared.common.SearchableRepository;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface DepartmentRepo extends JpaRepository<Department, Long> {
+public interface DepartmentRepo extends SearchableRepository<Department> {
 }

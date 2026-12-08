@@ -1,8 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import api from '@/shared/api'
-import { auth, can, companyHomePath, isEmployee, setUser } from '@/shared/auth'
+import { auth, companyHomePath, isEmployee, setUser } from '@/shared/auth'
 import { resources, selfResources, featureRoutes } from '@/modules'
 import CrudPage from '@/shared/components/CrudPage.vue'
+import { canAccessPage } from '@/shared/pageAccess'
 
 const companyRoutes = resources.map((r) => ({
   path: r.path, component: CrudPage, props: { config: r }, meta: { perm: `${r.perm}:read` },
@@ -17,6 +18,7 @@ const routes = [
   { path: '/approval-inbox', component: () => import('@/modules/workflow/ApprovalInbox.vue'), meta: { workflows: true } },
   { path: '/reports', component: () => import('@/modules/workflow/Reports.vue'), meta: { workflows: true } },
   { path: '/employee-lifecycle', component: () => import('@/modules/workflow/EmployeeLifecycle.vue'), meta: { perm: 'core:read', workflows: true } },
+  { path: '/recycle-bin', component: () => import('@/modules/admin/MasterRecycleBin.vue'), meta: { perm: 'recycle-bin:read' } },
   {
     path: '/access-management', component: () => import('@/modules/admin/AccessManagement.vue'),
     meta: { perm: 'admin:read', accessManagement: true, title: 'Access management' },
@@ -59,7 +61,7 @@ router.beforeEach(async (to) => {
     return '/login'
   }
 
-  if (to.meta.perm && !can(to.meta.perm)) return companyHomePath()
+  if (to.meta.perm && !canAccessPage(to.path, to.meta.perm)) return companyHomePath()
   if (to.meta.accessManagement && !auth.user?.accessManagement) return companyHomePath()
   if (to.meta.workflows && !auth.user?.workflows) return companyHomePath()
   if (to.meta.self && !isEmployee()) return companyHomePath()

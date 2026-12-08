@@ -27,7 +27,7 @@ export default [
     ],
   },
   {
-    path: '/shifts', group: 'Attendance', title: 'Shift types', perm: 'attendance', endpoint: '/attendance/shifts',
+    path: '/shifts', printable: true, recyclable: true, group: 'Attendance', title: 'Shift types', perm: 'attendance', endpoint: '/attendance/shifts',
     columns: [
       { key: 'name', label: 'Name' },
       { key: 'startTime', label: 'Start' },

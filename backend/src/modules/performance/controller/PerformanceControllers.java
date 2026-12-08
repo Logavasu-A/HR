@@ -26,7 +26,7 @@ public class PerformanceControllers {
     @RequestMapping("/api/performance/cycles")
     public static class Cycles extends CrudController<AppraisalCycle> {
         public Cycles(AppraisalCycleRepo repo) {
-            super(repo);
+            super(repo, "name", "startDate", "endDate", "status");
         }
     }
 
@@ -34,7 +34,7 @@ public class PerformanceControllers {
     @RequestMapping("/api/performance/goals")
     public static class Goals extends CrudController<Goal> {
         public Goals(GoalRepo repo) {
-            super(repo);
+            super(repo, "employee.fullName", "title", "cycle.name", "weightage", "progress", "status");
         }
 
         @Override
@@ -74,7 +74,7 @@ public class PerformanceControllers {
 
         public Appraisals(AppraisalRepo repo, GoalRepo goals,
                           NotificationService notifications) {
-            super(repo);
+            super(repo, "employee.fullName", "cycle.name", "selfRating", "managerRating", "finalScore", "status");
             this.goals = goals;
             this.notifications = notifications;
         }

@@ -7,6 +7,8 @@ import modules.employee.service.EmployeeService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,13 +26,20 @@ import shared.common.PhoneNumbers;
 @RequestMapping("/api/core/employees")
 public class EmployeeController extends CrudController<Employee> {
 
+    private final EmployeeRepo employees;
     private final EmployeeService service;
     private final EmployeeBankService banking;
 
     public EmployeeController(EmployeeRepo repo, EmployeeService service, EmployeeBankService banking) {
         super(repo);
+        this.employees = repo;
         this.service = service;
         this.banking = banking;
+    }
+
+    @Override
+    protected Page<Employee> searchPage(String term, Pageable pageable) {
+        return employees.search(term, pageable);
     }
 
     @GetMapping("/{id}/bank-details")

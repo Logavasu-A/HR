@@ -4,10 +4,10 @@ import modules.recruitment.model.JobOpening;
 
 import java.util.List;
 
-import org.springframework.data.jpa.repository.JpaRepository;
+import shared.common.SearchableRepository;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface JobOpeningRepo extends JpaRepository<JobOpening, Long> {
+public interface JobOpeningRepo extends SearchableRepository<JobOpening> {
     List<JobOpening> findByStatus(JobOpening.Status status);
 }

@@ -8,7 +8,10 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.Setter;
 
+import org.hibernate.annotations.SQLRestriction;
+
 @Entity
+@SQLRestriction("deleted_at is null")
 @Table(name = "expense_type")
 @Getter
 @Setter
