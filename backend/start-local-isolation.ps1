@@ -1,5 +1,9 @@
 $ErrorActionPreference = 'Stop'
 
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-local-backend.ps1')
+if ($LASTEXITCODE -eq 0) { exit 0 }
+if ($LASTEXITCODE -ne 2) { exit 1 }
+
 Push-Location $PSScriptRoot
 $localSettings = @{
     HRMS_ISOLATION_RUNTIME_PASSWORD = './.local/local-isolation-runtime.secret'

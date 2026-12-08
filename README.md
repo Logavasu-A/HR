@@ -334,7 +334,7 @@ The launcher reads `HRMS_ISOLATION_RUNTIME_PASSWORD` and `HRMS_ISOLATION_RLS_KEY
 
 Set `JWT_SECRET`, `app.platform.jwt-secret`, and `app.platform.public-origin` in `backend/application-local.properties`. Use separate JWT signing keys and an HTTPS origin for platform links. Git ignores the local settings file, secrets, and database backups.
 
-Spring Boot listens on `http://127.0.0.1:8081`. Vite forwards `/api` requests to that port.
+Spring Boot listens on `http://127.0.0.1:8081`. Vite forwards `/api` requests to that port. Running the launcher again, or running `.\mvn.cmd spring-boot:run` by itself, reports when HRMS is already running and reuses that instance. To load backend code changes, stop the running backend before starting it again.
 
 ### Outgoing email
 
