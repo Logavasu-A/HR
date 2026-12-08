@@ -349,6 +349,15 @@ npm run dev
 ```
 Open the frontend at `http://localhost:5173`. If port `5173` or `8081` is already in use, check whether HRMS is already running. Use the existing instance or stop it in its terminal before restarting.
 
+### Publish the frontend on IIS
+
+1. From `frontend`, run `npm ci` and `npm run build`, then deploy the contents of `frontend/dist` to the IIS site's physical directory.
+2. In IIS Manager, install URL Rewrite and Application Request Routing (ARR) if needed, then enable **Proxy** under **Application Request Routing Cache → Server Proxy Settings**. [Microsoft IIS reverse proxy guide](https://learn.microsoft.com/en-us/iis/extensions/url-rewrite-module/reverse-proxy-with-url-rewrite-v2-and-application-request-routing)
+3. Place the [HRMS IIS configuration](frontend/deploy/iis/web.config) next to the site's `index.html`. If the site already has a `web.config`, merge the HRMS rules ahead of any general frontend fallback. The API rule forwards requests to Spring Boot on `127.0.0.1:8081`. The Vue rule serves `index.html` for browser navigation to routes such as `/platform/login`.
+4. Add the exact published HTTPS origin to `app.cors.allowed-origins` in the backend's local properties, preserving the localhost origins you use. Set `app.platform.public-origin` to that HTTPS origin if this site handles admin invitations, then restart the backend. Use the HTTPS binding for sign-in.
+
+Open `/platform/login` on the IIS site to confirm it loads directly. An unauthenticated request to `/api/auth/me` should return `401` from Spring Boot. A `404` from IIS on that API path means the proxy route is missing.
+
 ### Local files and Git
 
 `backend/.local/.gitkeep` keeps the local settings directory in Git. Store runtime secrets, database dumps, and isolated verification builds in `backend/.local/`. Store frontend scratch files in `frontend/.local/`. The ignore rules also cover local application properties, frontend environment files, installed dependencies, build output, temporary Maven verification descriptors, logs, and browser test artifacts. Keep example config files free of real credentials.
