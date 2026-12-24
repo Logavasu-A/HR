@@ -736,10 +736,6 @@ input.check { width: 18px; height: 18px; }
 dl.details { display: grid; grid-template-columns: minmax(0, 8.75rem) minmax(0, 1fr); gap: 8px 12px; margin: 0; }
 dl.details dt { color: var(--muted); }
 dl.details dd { margin: 0; font-weight: 500; color: var(--text); }
-.note { cursor: pointer; transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s; }
-.note:hover { transform: translateY(-1px); box-shadow: var(--shadow); border-color: var(--line-strong); }
-.note.unread { border-left: 3px solid var(--primary); background: var(--primary-tint); }
-.note-title { font-weight: 600; color: var(--text); }
 
 /* ---------- small screens ---------- */
 @media (width < 768px) {

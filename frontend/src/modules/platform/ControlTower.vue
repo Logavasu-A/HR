@@ -148,7 +148,8 @@ onBeforeUnmount(() => request?.abort())
 
 <template>
   <section class="tower">
-    <PlatformPageHeader :title="company?.name || 'Global Control Tower'">
+    <PlatformPageHeader :title="company?.name || 'Global Control Tower'"
+      :subtitle="company ? 'People, attendance, leave and hiring for this company.' : 'People, attendance, leave and hiring across every company.'">
       <template #back>
         <router-link v-if="route.query.company" :to="{ query: periodQuery }" class="tower-back">← Global Control Tower</router-link>
       </template>
@@ -190,23 +191,23 @@ onBeforeUnmount(() => request?.abort())
     <template v-if="data && companies.length">
       <section class="tower-kpis" aria-label="Key HR metrics">
         <article v-if="!company" class="card kpi">
-          <p>Registered companies</p><strong>{{ count(companies.length) }}</strong>
+          <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 21V4h10v17M14 9h6v12M2 21h20M8 8h2M8 12h2M8 16h2" /></svg></span><p>Registered companies</p><strong>{{ count(companies.length) }}</strong>
           <small>{{ count(active) }} active · {{ count(pending) }} pending · {{ count(companies.length - active - pending) }} suspended</small>
         </article>
         <article class="card kpi">
-          <p>Employees</p><strong>{{ count(total('employees')) }}</strong>
+          <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 7M22 21a7 7 0 0 0-4-6" /></svg></span><p>Employees</p><strong>{{ count(total('employees')) }}</strong>
           <small>{{ count(total('activeEmployees')) }} active now</small>
         </article>
         <article class="card kpi">
-          <p>Attendance marks</p><strong>{{ count(aggregate('attendanceRecords')) }}</strong>
+          <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 7v5l3 2" /></svg></span><p>Attendance marks</p><strong>{{ count(aggregate('attendanceRecords')) }}</strong>
           <small>{{ count(aggregate('worked')) }} worked · {{ count(aggregate('absences')) }} absent</small>
         </article>
         <article class="card kpi">
-          <p>Leave requests</p><strong>{{ count(aggregate('leaveRequests')) }}</strong>
+          <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v16H4zM8 3v4M16 3v4M4 10h16M9 15l2 2 4-4" /></svg></span><p>Leave requests</p><strong>{{ count(aggregate('leaveRequests')) }}</strong>
           <small>{{ count(aggregate('leaveDays')) }} approved days · {{ count(aggregate('leavePending')) }} pending</small>
         </article>
         <article class="card kpi">
-          <p>Open vacancies</p><strong>{{ count(total('vacancies')) }}</strong>
+          <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h18v13H3zM8 7V4h8v3M3 13h18" /></svg></span><p>Open vacancies</p><strong>{{ count(total('vacancies')) }}</strong>
           <small>{{ count(total('openJobs')) }} open jobs · {{ count(aggregate('applicants')) }} applicants in period</small>
         </article>
       </section>

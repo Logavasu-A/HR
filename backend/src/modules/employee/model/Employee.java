@@ -112,6 +112,16 @@ public class Employee extends BaseEntity {
         return (first + " " + last).trim();
     }
 
+    public static final int MINIMUM_JOINING_AGE = 18;
+
+    /** A birth date is optional; when given, it must make the employee old enough on the day they join. */
+    @JsonIgnore
+    @AssertTrue(message = "the employee must be at least " + MINIMUM_JOINING_AGE + " years old on the joining date")
+    public boolean isOldEnoughToJoin() {
+        return dateOfBirth == null || dateOfJoining == null
+                || !dateOfBirth.plusYears(MINIMUM_JOINING_AGE).isAfter(dateOfJoining);
+    }
+
     @JsonIgnore
     @AssertTrue(message = "joining date must follow birth date and relieving date must follow joining date")
     public boolean isEmploymentDatesValid() {

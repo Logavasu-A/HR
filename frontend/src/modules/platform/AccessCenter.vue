@@ -123,7 +123,7 @@ onMounted(() => run(async () => {
 
 <template>
   <section class="access-center">
-    <PlatformPageHeader title="Platform Access Center">
+    <PlatformPageHeader title="Platform Access Center" subtitle="Decide who can use the platform console, and with which role.">
       <button v-if="session?.accessCenter" class="btn" type="button" :disabled="busy" @click="run(refresh)">Refresh</button>
     </PlatformPageHeader>
     <PlatformState v-if="error && !selected" kind="error" title="Access request could not be completed" :message="error" />

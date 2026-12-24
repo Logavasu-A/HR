@@ -140,7 +140,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="audit-center">
-    <PlatformPageHeader title="Audit Center">
+    <PlatformPageHeader title="Audit Center" subtitle="Search what was done on the platform, by whom and when.">
         <button class="btn" type="button" :disabled="loading" @click="apply">Refresh</button>
     </PlatformPageHeader>
     <form class="card audit-filters" aria-label="Audit filters" @submit.prevent="apply">

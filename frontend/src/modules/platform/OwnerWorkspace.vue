@@ -215,7 +215,7 @@ onMounted(initialize)
 <template>
   <div class="owner-workspace">
     <component :is="active ? OwnerWorkspaceContent : PlatformLayout" :key="active?.workspace.id || 'select-company'" v-bind="layoutProps">
-    <PlatformPageHeader v-if="!active" title="Company workspaces" />
+    <PlatformPageHeader v-if="!active" title="Company workspaces" subtitle="Pick a company and give a reason to open its Admin View." />
     <header class="workspace-banner" :class="{ 'workspace-entry': !active }">
       <div v-if="active" class="workspace-heading">
         <div class="workspace-company">

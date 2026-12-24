@@ -24,7 +24,10 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, String>> handleValidation(MethodArgumentNotValidException e) {
         String msg = e.getBindingResult().getFieldErrors().stream()
-                .map(f -> f.getField() + " " + f.getDefaultMessage())
+                // Whole-record rules (@AssertTrue) are full sentences; their method name means nothing to a user.
+                .map(f -> "AssertTrue".equals(f.getCode())
+                        ? Character.toUpperCase(f.getDefaultMessage().charAt(0)) + f.getDefaultMessage().substring(1)
+                        : f.getField() + " " + f.getDefaultMessage())
                 .collect(Collectors.joining(", "));
         return ResponseEntity.badRequest().body(Map.of("message", msg.isEmpty() ? "Invalid input" : msg));
     }

@@ -6,6 +6,7 @@ import PlatformState from './PlatformState.vue'
 import PlatformPageHeader from './PlatformPageHeader.vue'
 import CompanyOptionPicker from './CompanyOptionPicker.vue'
 import AppDialog from '@/shared/components/AppDialog.vue'
+import { confirmRun } from '@/shared/confirmation'
 
 const router = useRouter()
 const search = ref('')
@@ -44,6 +45,12 @@ const codePreview = computed(() => {
   return words[0].length === 1 ? words[0] + '1' : words[0].slice(0, 4)
 })
 
+const metricIcons = {
+  total: 'M4 21V4h10v17M14 9h6v12M2 21h20M8 8h2M8 12h2M8 16h2',
+  pending: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 7v5l3 2',
+  active: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M8 12l3 3 5-6',
+  suspended: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M10 9v6M14 9v6',
+}
 const fields = [
   { key: 'name', label: 'Company name', max: 160 },
   { key: 'code', label: 'Company code', max: 40 },
@@ -254,9 +261,16 @@ watch(() => selection.value?.id, () => {
   invitationRecipient.value = ''
 })
 
+const confirmed = {
+  suspend: { title: 'Suspend company?', confirmLabel: 'Suspend', danger: true, done: 'Company suspended.', message: name => name + ' and all its users will not be able to sign in until you reactivate it.' },
+  reactivate: { title: 'Reactivate company?', confirmLabel: 'Reactivate', done: 'Company reactivated.', message: name => 'The users of ' + name + ' will be able to sign in again.' },
+  'invitation/revoke': { title: 'Revoke invitation?', confirmLabel: 'Revoke', danger: true, done: 'Invitation revoked.', message: name => 'The invitation link sent to the first admin of ' + name + ' will stop working.' },
+}
+
 function change(action) {
   const id = selection.value.id
-  return run(async () => {
+  const ask = confirmed[action]
+  const perform = async () => {
     const recipient = invitationRecipient.value.trim()
     const body = recipient && ['invitation/resend', 'invitation/local'].includes(action) ? { adminEmail: recipient } : undefined
     const result = await platform('/companies/' + id + '/' + action, 'POST', body)
@@ -272,8 +286,11 @@ function change(action) {
     await refresh()
     noticeKind.value = result?.delivered === false ? 'warn' : 'ok'
     notice.value = result
-      ? (result.delivered ? 'Invitation sent.' : 'Invitation email could not be delivered.') : 'Company updated.'
-  })
+      ? (result.delivered ? 'Invitation sent.' : 'Invitation email could not be delivered.') : ask?.done || 'Company updated.'
+  }
+  if (!ask) return run(perform)
+  confirmRun({ title: ask.title, confirmLabel: ask.confirmLabel, danger: ask.danger, message: ask.message(selection.value.name) },
+    { run, error, notice }, perform)
 }
 
 const start = () => run(async () => {
@@ -299,7 +316,7 @@ onMounted(start)
 
 <template>
   <section class="owner-console">
-    <PlatformPageHeader title="Companies">
+    <PlatformPageHeader title="Companies" subtitle="Add companies, check their status and open their workspaces.">
         <button v-if="results" class="btn small" :disabled="busy" @click="run(() => refresh())">Refresh</button>
         <button v-if="results" class="btn primary" type="button" :disabled="busy" @click="showEditor(add)">Add company</button>
     </PlatformPageHeader>
@@ -314,6 +331,7 @@ onMounted(start)
         <button v-for="(label, key) in metrics" :key="key" class="card owner-metric" type="button" :data-status="key"
           :aria-pressed="appliedFilters.status === (key === 'total' ? '' : key.toUpperCase())"
           :disabled="busy" @click="filterByStatus(key)">
+          <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path :d="metricIcons[key]" /></svg></span>
           <div class="stat-label">{{ label }}</div>
           <div class="stat-value">{{ dashboard.counts[key] }}</div>
         </button>

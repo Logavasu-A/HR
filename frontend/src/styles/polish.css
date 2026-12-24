@@ -194,8 +194,6 @@
 }
 
 /* Notification cards. */
-.card.note { border-inline-start: 4px solid var(--border-strong); }
-.card.note.unread { border-inline-start-color: var(--gold-strong); }
 
 /* Dropdown lists and the collapsed sidebar's flyout. */
 @supports (appearance: base-select) and selector(::picker(select)) {
@@ -254,3 +252,30 @@
   :root .content :is(.page-head, .crud-header) { margin-block-end: 18px; }
   :root .content .card.pad { padding: 18px 20px; }
 }
+
+/* ---------- Platform console: the company screens' accents ---------- */
+.platform-shell .main .card:not(.platform-state) h2 { display: flex; align-items: center; gap: 10px; font-family: var(--font-title); }
+.platform-shell .main .card:not(.platform-state) h2::before {
+  content: ''; flex: none; inline-size: 4px; block-size: 1.1em; border-radius: 4px;
+  background: linear-gradient(var(--gold), var(--gold-strong));
+}
+.platform-shell .main :is(input:not([type='checkbox'], [type='radio']), select, textarea) { border-radius: 10px; }
+.platform-shell .main :is(input:not([type='checkbox'], [type='radio']), select, textarea):hover:not(:disabled, :focus) { border-color: var(--primary); }
+.platform-shell .main :is(input:not([type='checkbox'], [type='radio']), select, textarea):focus-visible {
+  border-color: var(--gold-strong); box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.platform-shell .main .field label { font-weight: 700; color: var(--text); }
+.platform-shell .main :is(.kpi, .owner-metric) { position: relative; padding-inline-end: 60px; }
+.platform-shell .main .kpi-icon {
+  position: absolute; inset-block-start: 14px; inset-inline-end: 14px; display: grid; place-items: center;
+  inline-size: 36px; block-size: 36px; border-radius: 12px; background: var(--primary-tint); color: var(--primary);
+}
+.platform-shell .main .kpi-icon svg { inline-size: 19px; block-size: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.platform-shell .main :is(.kpi, .owner-metric):first-child .kpi-icon { background: var(--primary); color: var(--gold-on-dark); }
+@media (max-width: 520px) {
+  .platform-shell .main :is(.kpi, .owner-metric) { padding-inline-end: 12px; }
+  .platform-shell .main .kpi-icon { display: none; }
+}
+.platform-shell .main .workspace-entry h2 { display: flex; align-items: center; gap: 10px; font-family: var(--font-title); }
+.platform-shell .main .workspace-entry h2::before { content: ''; flex: none; inline-size: 4px; block-size: 1.1em; border-radius: 4px; background: linear-gradient(var(--gold), var(--gold-strong)); }
+.platform-shell .main .workspace-entry { border-block-start: 3px solid var(--primary); }
