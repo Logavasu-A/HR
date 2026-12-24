@@ -7,6 +7,7 @@ import modules.auth.model.LoginRequest;
 
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -30,6 +31,7 @@ import shared.security.CurrentUser;
 import shared.security.CompanySessions;
 import shared.security.CompanyRecordScope;
 import shared.security.CompanyAccess;
+import shared.security.LoginThrottle;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.persistence.EntityManagerFactory;
@@ -37,7 +39,9 @@ import org.hibernate.SessionFactory;
 import shared.tenancy.CompanyTenancy;
 import shared.tenancy.TenantDatabaseScope;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
@@ -52,13 +56,25 @@ public class AuthController {
     private final AuditLogRepo audit;
     private final JdbcTemplate jdbc;
     private final CompanyAccess access;
+    private final LoginThrottle throttle;
+    private volatile String unknownUserHash;
 
     @PostMapping("/login")
     public Map<String, Object> login(@RequestBody LoginRequest req, HttpServletRequest http) {
         String username = req.username() == null ? "" : req.username().trim();
         String companyCode = (req.companyCode() == null || req.companyCode().trim().isEmpty()) ? "initial" : req.companyCode().trim();
         var account = sessions.findAccount(companyCode, username).orElse(null);
-        if (account == null) throw invalidLogin();
+        String throttleKey = account != null ? LoginThrottle.accountKey(account.tenantId(), account.userId())
+                : "unknown:" + companyCode.toLowerCase(Locale.ROOT) + ":" + username.toLowerCase(Locale.ROOT);
+        // Unknown names are limited the same way, so a lock does not reveal which accounts exist.
+        if (!throttle.tryAttempt(throttleKey)) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many failed sign-in attempts. Try again in 5 minutes.");
+        }
+        if (account == null) {
+            rejectUnknown(companyCode, username, req.password(), http);
+            throw invalidLogin();
+        }
 
         if (tenantScope.enabled()) {
             Map<String, Object> result = tenantScope.transaction(account.tenantId(), status -> {
@@ -70,6 +86,7 @@ public class AuthController {
                 return user == null ? null : Map.of("token", jwt.create(account), "user", user);
             });
             if (result == null) throw invalidLogin();
+            throttle.clear(throttleKey);
             return result;
         }
 
@@ -83,11 +100,37 @@ public class AuthController {
             CompanyTenancy.clear();
         }
         if (info == null) throw invalidLogin();
+        throttle.clear(throttleKey);
         enrichCompany(info, account.tenantId());
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("token", jwt.create(account));
         response.put("user", info);
         return response;
+    }
+
+    /** Takes as long as a real password check and leaves an audit record when the company exists. */
+    private void rejectUnknown(String companyCode, String username, String password, HttpServletRequest http) {
+        if (password != null) {
+            if (unknownUserHash == null) unknownUserHash = encoder.encode(UUID.randomUUID().toString());
+            encoder.matches(password, unknownUserHash);
+        }
+        var tenant = sessions.findCompany(companyCode).orElse(null);
+        if (tenant == null) {
+            log.warn("Sign-in failed for an unknown company code from {}", http.getRemoteAddr());
+            return;
+        }
+        AuditLog entry = AuditLog.of(username.length() > 80 ? username.substring(0, 80) : username,
+                "LOGIN_FAILED", "POST", "/api/auth/login", 401, http.getRemoteAddr());
+        if (tenantScope.enabled()) {
+            tenantScope.transaction(tenant, status -> audit.save(entry));
+            return;
+        }
+        CompanyTenancy.attach(tenant);
+        try {
+            entities.unwrap(SessionFactory.class).inTransaction(session -> session.persist(entry));
+        } finally {
+            CompanyTenancy.clear();
+        }
     }
 
     private void enrichCompany(Map<String, Object> userMap, UUID tenantId) {
@@ -114,8 +157,9 @@ public class AuthController {
 
     private Map<String, Object> verify(AppUser user, LoginRequest request, HttpServletRequest http,
                                        Consumer<AuditLog> writeAudit) {
-        boolean ok = user != null && user.isActive() && request.password() != null
+        boolean matches = user != null && request.password() != null
                 && encoder.matches(request.password(), user.getPasswordHash());
+        boolean ok = matches && user.isActive();
         writeAudit.accept(AuditLog.of(user == null ? null : user.getUsername(),
                 ok ? "LOGIN" : "LOGIN_FAILED", "POST", "/api/auth/login",
                 ok ? 200 : 401, http.getRemoteAddr()));
@@ -154,6 +198,8 @@ public class AuthController {
         PasswordPolicy.validateCompanyUserPassword(req.newPassword());
         user.setPasswordHash(encoder.encode(req.newPassword()));
         users.save(user);
+        var current = CurrentUser.get();
+        sessions.revokeOthers(current.id(), current.tenantId(), current.sessionId());
     }
 
     public static Map<String, Object> userInfo(AppUser u) {

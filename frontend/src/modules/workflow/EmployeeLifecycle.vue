@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import api from '@/shared/api'
 import { can } from '@/shared/auth'
 import { errorMessage, pretty } from '@/shared/utils'
+import { confirmRun } from '@/shared/confirmation'
 
 const employees = ref([])
 const records = ref([])
@@ -64,7 +65,13 @@ function saveTask(item, completed) {
 }
 
 function complete() {
-  run(async () => {
+  const leaving = selected.value?.kind === 'OFFBOARDING'
+  confirmRun({
+    title: 'Complete checklist?',
+    message: leaving ? 'The checklist will be closed, and the linked accounts will be switched off and signed out.'
+      : 'The checklist will be closed and its tasks can no longer be changed.',
+    confirmLabel: 'Complete checklist', danger: leaving,
+  }, { run, error, notice }, async () => {
     await api.put(`/core/lifecycle/${selectedId.value}/complete`)
     await load()
     notice.value = 'Employee checklist completed.'

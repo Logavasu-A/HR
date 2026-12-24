@@ -5,6 +5,8 @@ import modules.employee.repository.EmployeeRepo;
 import modules.employee.service.EmployeeBankService;
 import modules.employee.service.EmployeeService;
 
+import java.util.List;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -40,6 +42,26 @@ public class EmployeeController extends CrudController<Employee> {
     @Override
     protected Page<Employee> searchPage(String term, Pageable pageable) {
         return employees.search(term, pageable);
+    }
+
+    @Override
+    protected Page<Employee> findPage(Pageable pageable) {
+        return employees.findByDeletedAtIsNull(pageable);
+    }
+
+    @Override
+    protected List<Employee> findAll() {
+        return employees.findByDeletedAtIsNull(defaultSort());
+    }
+
+    @Override
+    protected Employee load(Long id) {
+        return service.get(id);
+    }
+
+    @Override
+    protected void doDelete(Employee existing) {
+        service.recycle(existing.getId());
     }
 
     @GetMapping("/{id}/bank-details")

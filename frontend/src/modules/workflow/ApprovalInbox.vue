@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import api from '@/shared/api'
 import { errorMessage, pretty } from '@/shared/utils'
 import DataTable from '@/shared/components/DataTable.vue'
+import { confirmRun } from '@/shared/confirmation'
 
 const inbox = ref({ items: [], reminders: [], delegatable: [] })
 const delegations = ref({ modules: [], candidates: [], entries: [] })
@@ -83,7 +84,12 @@ function delegate() {
 }
 
 function revoke(id) {
-  run(async () => {
+  const entry = delegations.value.entries.find(item => item.id === id)
+  confirmRun({
+    title: 'Revoke delegation?',
+    message: (entry?.delegate || 'This person') + ' will no longer be able to approve requests for you.',
+    confirmLabel: 'Revoke', danger: true,
+  }, { run, error, notice }, async () => {
     await api.delete(`/me/workflow/delegations/${id}`)
     await load()
     notice.value = 'Delegation revoked.'

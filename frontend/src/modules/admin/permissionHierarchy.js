@@ -1,5 +1,15 @@
 import { pagePermission } from '@/shared/pageAccess'
 
+export const moduleLabels = {
+  dashboard: 'Overview', core: 'Core HR', attendance: 'Attendance', leave: 'Leave',
+  payroll: 'Payroll', recruitment: 'Recruitment', expense: 'Expenses',
+  performance: 'Performance', admin: 'Administration', 'employee-bank': 'Employee banking',
+  sensitive: 'Financial approvals',
+  'recycle-bin': 'Recycle Bin',
+  'master-data': 'Master Data management',
+  reports: 'Report printing',
+}
+
 const pageActions = {
   '/leave-applications': ['leave:approve', 'leave:reject', 'leave:cancel'],
   '/expense-claims': ['expense:approve', 'expense:reject', 'expense:pay'],
@@ -10,7 +20,7 @@ const pageActions = {
 
 const sectionBranches = {
   Leave: 'Leave management',
-  Attendance: 'Attendance',
+  Attendance: 'Attendance pages',
   Recruitment: 'Hiring',
   Expenses: 'Expense management',
   Performance: 'Performance management',

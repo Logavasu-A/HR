@@ -87,7 +87,7 @@ public class PayrollService {
         BigDecimal totalNet = BigDecimal.ZERO;
         int count = 0;
 
-        for (Employee e : employees.findAll()) {
+        for (Employee e : employees.findByDeletedAtIsNull()) {
             if (e.getDateOfJoining() == null || e.getDateOfJoining().isAfter(monthEnd)) {
                 continue;
             }

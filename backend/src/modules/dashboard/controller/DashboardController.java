@@ -57,7 +57,7 @@ public class DashboardController {
     @GetMapping("/summary")
     public Map<String, Object> summary(HttpServletRequest request, HttpServletResponse response) {
         LocalDate today = LocalDate.now();
-        List<Employee> all = employees.findAll();
+        List<Employee> all = employees.findByDeletedAtIsNull();
         List<Employee> active = all.stream().filter(e -> e.getStatus() == Employee.Status.ACTIVE).toList();
 
         Map<String, Object> out = new LinkedHashMap<>();

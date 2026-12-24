@@ -1,10 +1,13 @@
 package modules.admin.model;
 
+import java.time.OffsetDateTime;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import shared.common.BaseEntity;
 import modules.employee.model.Employee;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -49,4 +52,13 @@ public class AppUser extends BaseEntity {
     private Employee employee;
 
     private boolean active = true;
+
+    /** Set only by the Recycle Bin; a normal save never changes these. */
+    @JsonIgnore
+    @Column(insertable = false, updatable = false)
+    private OffsetDateTime deletedAt;
+
+    @JsonIgnore
+    @Column(insertable = false, updatable = false)
+    private String deletedBy;
 }

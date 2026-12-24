@@ -68,7 +68,7 @@ public class EmployeeLifecycle {
     @Transactional
     public Map<String, Long> start(@Valid @RequestBody Start request) {
         var tenant = CurrentUser.tenantId();
-        if (jdbc.queryForList("select id from employee where tenant_id=? and id=? and status<>'LEFT' for update",
+        if (jdbc.queryForList("select id from employee where tenant_id=? and id=? and status<>'LEFT' and deleted_at is null for update",
                 Long.class, tenant, request.employeeId()).isEmpty()) throw ApiException.notFound("Active employment record not found.");
         if (Boolean.TRUE.equals(jdbc.queryForObject("""
                 select exists(select from employee_lifecycle where tenant_id=? and employee_id=? and completed_at is null)

@@ -4,6 +4,7 @@ import modules.admin.model.AppUser;
 import modules.admin.model.Role;
 import modules.admin.repository.RoleRepo;
 import modules.admin.repository.UserRepo;
+import modules.admin.service.MasterRecycleBin;
 import modules.employee.service.EmployeeBankService;
 
 import java.util.LinkedHashSet;
@@ -19,13 +20,18 @@ import shared.common.CrudController;
 import shared.common.ApiException;
 import shared.common.PageResponse;
 import shared.common.ListSearch;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import modules.admin.repository.AuditLogRepo;
 import shared.security.CurrentUser;
 import shared.security.PasswordPolicy;
 import shared.security.CompanyRecordScope;
 import shared.security.CompanyPermissions;
 import shared.security.CompanyAccess;
+import shared.security.CompanySessions;
+import shared.security.LoginThrottle;
 import shared.tenancy.TenantDatabaseScope;
 
 public class AdminControllers {
@@ -38,18 +44,56 @@ public class AdminControllers {
         private final RoleRepo roles;
         private final TenantDatabaseScope scope;
         private final CompanyAccess access;
+        private final CompanySessions sessions;
+        private final LoginThrottle throttle;
+        private final UserRepo users;
+        private final MasterRecycleBin bin;
 
         public Users(UserRepo repo, PasswordEncoder encoder, RoleRepo roles, TenantDatabaseScope scope,
-                     CompanyAccess access) {
+                     CompanyAccess access, CompanySessions sessions, LoginThrottle throttle,
+                     MasterRecycleBin bin) {
             super(repo, "username", "email", "role.name", "employee.fullName", "active");
             this.encoder = encoder;
             this.roles = roles;
             this.scope = scope;
             this.access = access;
+            this.sessions = sessions;
+            this.throttle = throttle;
+            this.users = repo;
+            this.bin = bin;
+        }
+
+        private static Specification<AppUser> notDeleted() {
+            return (root, query, cb) -> cb.isNull(root.get("deletedAt"));
+        }
+
+        @Override
+        protected Page<AppUser> findPage(Pageable pageable) {
+            return users.findAll(notDeleted(), pageable);
+        }
+
+        @Override
+        protected Page<AppUser> searchPage(String term, Pageable pageable) {
+            return users.findAll(notDeleted().and(ListSearch.matches(term, "username", "email", "role.name",
+                    "employee.fullName", "active")), pageable);
+        }
+
+        @Override
+        protected List<AppUser> findAll() {
+            return users.findAll(notDeleted(), defaultSort());
+        }
+
+        @Override
+        protected AppUser load(Long id) {
+            return users.findById(id).filter(user -> user.getDeletedAt() == null)
+                    .orElseThrow(() -> ApiException.notFound("Record " + id + " not found"));
         }
 
         @Override
         protected AppUser doCreate(AppUser body) {
+            if (body.getUsername() != null && users.existsByUsernameIgnoreCaseAndDeletedAtIsNotNull(body.getUsername())) {
+                throw ApiException.badRequest("That username belongs to a deleted user. Restore them from the Recycle Bin.");
+            }
             validateAssignedRole(body);
             requireAssignmentReview(java.util.Set.of(), body);
             PasswordPolicy.validateCompanyUserPassword(body.getPassword());
@@ -62,13 +106,20 @@ public class AdminControllers {
             checkExistingAccess(existing);
             validateAssignedRole(body);
             requireAssignmentReview(existing.getRole().getPermissions(), body);
-            if (body.getPassword() != null && !body.getPassword().isEmpty()) {
+            boolean passwordReset = body.getPassword() != null && !body.getPassword().isEmpty();
+            if (passwordReset) {
                 PasswordPolicy.validateCompanyUserPassword(body.getPassword());
                 body.setPasswordHash(encoder.encode(body.getPassword()));
             } else {
                 body.setPasswordHash(existing.getPasswordHash());
             }
-            return repo.save(body);
+            AppUser saved = repo.save(body);
+            if (passwordReset) {
+                var current = CurrentUser.get();
+                sessions.revokeOthers(existing.getId(), current.tenantId(), current.sessionId());
+                throttle.clear(LoginThrottle.accountKey(current.tenantId(), existing.getId()));
+            }
+            return saved;
         }
 
         @Override
@@ -77,7 +128,7 @@ public class AdminControllers {
             if (CurrentUser.isCompanyUser(existing.getId())) {
                 throw ApiException.badRequest("You cannot delete your own login");
             }
-            repo.delete(existing);
+            bin.recycleUser(existing.getId());
         }
 
         private void validateAssignedRole(AppUser user) {
@@ -125,6 +176,7 @@ public class AdminControllers {
         protected Role doUpdate(Role existing, Role update) {
             check(existing, scope);
             check(update, scope);
+            keepOwnAdministration(existing.getName(), update.getPermissions());
             requireReview(existing.getPermissions(), update.getPermissions());
             return super.doUpdate(existing, update);
         }
@@ -194,6 +246,17 @@ public class AdminControllers {
         }
     }       
                      
+    /** Stops administrators from removing, through their own role, the access needed to undo the change. */
+    static void keepOwnAdministration(String roleName, java.util.Set<String> proposed) {
+        if (CurrentUser.isPlatformWorkspace() || !CurrentUser.get().role().equals(roleName)) return;
+        if (CompanyRecordScope.of(proposed) != CompanyRecordScope.COMPANY
+                || !shared.security.AuthUser.grants(proposed, "admin:read")
+                || !shared.security.AuthUser.grants(proposed, "admin:update")) {
+            throw ApiException.badRequest(
+                    "Your own role must keep Administration View, Administration Edit and whole-company scope.");
+        }
+    }
+
     private static void check(Role role, TenantDatabaseScope scope) {
         checkPermissions(role.getPermissions(), scope);
     }

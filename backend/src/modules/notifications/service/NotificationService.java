@@ -55,7 +55,7 @@ public class NotificationService {
         if (employee == null || employee.getId() == null) {
             return;
         }
-        users.findFirstByEmployeeId(employee.getId()).ifPresentOrElse(
+        users.findFirstByEmployeeIdAndDeletedAtIsNull(employee.getId()).ifPresentOrElse(
                 u -> notifyUser(u, title, message),
                 () -> sendEmail(employee.getEmail(), title, message));
     }

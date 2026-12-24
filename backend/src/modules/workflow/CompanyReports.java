@@ -44,7 +44,7 @@ public class CompanyReports {
         String term = search.strip();
         return jdbc.queryForList("""
                 select id,employee_code,concat_ws(' ', first_name,last_name) as name from employee
-                where tenant_id=? and strpos(lower(concat_ws(' ',employee_code,first_name,last_name)),lower(?))>0
+                where tenant_id=? and deleted_at is null and strpos(lower(concat_ws(' ',employee_code,first_name,last_name)),lower(?))>0
                 order by first_name,last_name,id limit 100
                 """, CurrentUser.tenantId(), term);
     }
@@ -87,7 +87,7 @@ public class CompanyReports {
                        e.status,count(*) as employees
                 from employee e left join department d on d.id=e.department_id and d.tenant_id=e.tenant_id
                 left join branch b on b.id=e.branch_id and b.tenant_id=e.tenant_id
-                where e.tenant_id=? and (?='all' or e.status=?)
+                where e.tenant_id=? and e.deleted_at is null and (?='all' or e.status=?)
                 group by d.name,b.name,e.status order by department,branch,e.status
                 """, CurrentUser.tenantId(), status, status);
     }

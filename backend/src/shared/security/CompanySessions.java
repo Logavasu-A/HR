@@ -78,6 +78,20 @@ public class CompanySessions {
                 """, Boolean.class, token.sessionId(), token.tenantId(), token.userId()));
     }
 
+    /** Signs a user out everywhere except the given session, after their password changes. */
+    public void revokeOthers(long userId, UUID tenantId, UUID keepSessionId) {
+        jdbc.update("delete from company_session where tenant_id = ? and user_id = ? and id is distinct from ?",
+                tenantId, userId, keepSessionId);
+    }
+
+    /** The active company with this code, for recording sign-ins that match no user. */
+    public Optional<UUID> findCompany(String companyCode) {
+        List<UUID> matches = jdbc.query("""
+                select id from company where (? or id = ?) and lower(code) = lower(?) and status = 'ACTIVE'
+                """, (rs, row) -> rs.getObject(1, UUID.class), allowAdditionalCompanies, INITIAL_TENANT, companyCode);
+        return matches.size() == 1 ? Optional.of(matches.getFirst()) : Optional.empty();
+    }
+
     public void revoke(AuthUser user) {
         jdbc.update("delete from company_session where id = ? and tenant_id = ? and user_id = ?",
                 user.sessionId(), user.tenantId(), user.id());

@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import * as me from '../services/selfService'
 import { errorMessage, pretty } from '@/shared/utils'
 import DataTable from '@/shared/components/DataTable.vue'
+import { confirmAction } from '@/shared/confirmation'
 
 const balanceColumns = [
   { key: 'leaveType', label: 'Leave type' },
@@ -45,6 +46,17 @@ async function punch(kind) {
   }
 }
 
+function checkOut() {
+  confirmAction({
+    title: 'Check out now?',
+    message: 'Your working hours for today will end now. You cannot check out a second time.',
+    confirmLabel: 'Check out', success: 'Checked out.',
+  }, async () => {
+    await punch('check-out')
+    if (error.value) throw new Error(error.value)
+  })
+}
+
 onMounted(load)
 </script>
 
@@ -77,7 +89,7 @@ onMounted(load)
         </dl>
         <div class="row-gap">
           <button class="btn primary" :disabled="busy || !!today?.inTime" @click="punch('check-in')">Check in</button>
-          <button class="btn" :disabled="busy || !today?.inTime || !!today?.outTime" @click="punch('check-out')">Check out</button>
+          <button class="btn" :disabled="busy || !today?.inTime || !!today?.outTime" @click="checkOut">Check out</button>
         </div>
       </div>
     </div>

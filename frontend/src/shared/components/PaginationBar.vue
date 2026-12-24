@@ -44,7 +44,7 @@ function onSizeChange(e) {
 <template>
   <div v-if="totalElements > 0" class="pagination-bar">
     <div class="pagination-info">
-      Showing <strong>{{ start }}–{{ end }}</strong> of <strong>{{ totalElements }}</strong> records
+      Showing <strong>{{ start }}–{{ end }}</strong> of <strong>{{ totalElements }}</strong> {{ totalElements === 1 ? 'record' : 'records' }}
       <span v-if="filteredCount !== null" class="muted"> ({{ filteredCount }} matching on this page)</span>
     </div>
     <div class="pagination-controls">

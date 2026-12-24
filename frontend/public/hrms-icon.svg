@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">
+  <circle cx="36" cy="36" r="34" fill="#FFFFFF" stroke="#0D2B26" stroke-width="2.5"/>
+  <circle cx="36" cy="36" r="28" fill="none" stroke="#E5BB68" stroke-width="1.5"/>
+  <text x="36" y="46" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="29" font-weight="700" fill="#0D2B26">HR</text>
+  <circle cx="36" cy="14.5" r="3" fill="#E5BB68"/><circle cx="36" cy="57.5" r="2" fill="#E5BB68"/>
+</svg>

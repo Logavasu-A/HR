@@ -6,13 +6,17 @@ export const opts = (...values) => values.map((v) => ({ value: v, label: pretty(
 export const employeeField = { key: 'employee', label: 'Employee', type: 'ref', endpoint: '/core/employees', required: true }
 
 export const approveReject = (base, perm) => [
-  { label: 'Approve', path: (r) => `${base}/${r.id}/approve`, show: (r) => r.status === 'PENDING', perm },
+  {
+    label: 'Approve', path: (r) => `${base}/${r.id}/approve`, show: (r) => r.status === 'PENDING', perm,
+    confirm: 'Approve this request? It will be marked as approved.',
+  },
   {
     label: 'Reject',
     path: (r) => `${base}/${r.id}/reject`,
     show: (r) => r.status === 'PENDING',
     perm,
     danger: true,
+    confirm: 'Reject this request? It will be marked as rejected.',
     ask: { label: 'Reason for rejecting (optional)', key: 'remarks' },
   },
 ]

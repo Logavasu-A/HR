@@ -1,11 +1,21 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import Chart from 'chart.js/auto'
+import { auth } from '@/shared/auth'
 import { getSummary } from '../services/dashboardService'
 import { errorMessage, money } from '@/shared/utils'
 import { useWorkspace } from '@/shared/workspaceContext'
 
-const { api, can, path } = useWorkspace()
+const { api, can, path, owner } = useWorkspace()
+const now = new Date()
+const greeting = now.getHours() < 12 ? 'Good morning' : now.getHours() < 17 ? 'Good afternoon' : 'Good evening'
+const personName = owner ? '' : auth.user?.employeeName || auth.user?.username || ''
+const today = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+const quickLinks = [
+  { label: 'Employees', route: '/employees', permission: 'core:read' },
+  { label: 'Leave requests', route: '/leave-applications', permission: 'leave:read' },
+  { label: 'Expense claims', route: '/expense-claims', permission: 'expense:read' },
+].filter(link => can(link.permission))
 const data = ref(null)
 const error = ref('')
 const charts = []
@@ -163,9 +173,15 @@ onUnmounted(() => charts.forEach((c) => c.destroy()))
 
 <template>
   <div class="legacy-dashboard">
-    <div class="page-head dashboard-header">
-      <h1>Dashboard</h1>
-    </div>
+    <header class="dashboard-hero">
+      <div>
+        <p>{{ today }}</p>
+        <h1>{{ greeting }}<template v-if="personName">, {{ personName }}</template></h1>
+      </div>
+      <nav v-if="quickLinks.length" aria-label="Quick links">
+        <router-link v-for="link in quickLinks" :key="link.route" :to="path(link.route)">{{ link.label }} →</router-link>
+      </nav>
+    </header>
     <div v-if="error" class="alert">{{ error }}</div>
     <p v-if="!data && !error" class="muted">Loading analytics…</p>
 
@@ -314,9 +330,58 @@ onUnmounted(() => charts.forEach((c) => c.destroy()))
   .legacy-dashboard .stat-value { font-size: 26px; }
 }
 
-.dashboard-header {
-  margin: 0;
+.dashboard-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: clamp(18px, 3vw, 30px);
+  border-radius: 20px;
+  color: var(--sb-text);
+  background: linear-gradient(120deg, var(--sb-bg-start), var(--sb-bg-mid) 60%, var(--sb-bg-end));
+  box-shadow: 0 18px 34px -18px rgb(3 26 23 / 60%);
 }
+.dashboard-hero::before, .dashboard-hero::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgb(242 203 124 / 34%), transparent 68%);
+}
+.dashboard-hero::before { inline-size: 22rem; block-size: 22rem; inset: -12rem 12% auto auto; }
+.dashboard-hero::after { inline-size: 16rem; block-size: 16rem; inset: auto -5rem -10rem auto; }
+.dashboard-hero > * { position: relative; z-index: 1; }
+.dashboard-hero h1 {
+  margin: 2px 0 0;
+  color: inherit;
+  font-family: var(--font-title);
+  font-size: clamp(1.5rem, 3vw, 2.15rem);
+  overflow-wrap: anywhere;
+}
+.dashboard-hero p { margin: 0; color: var(--gold-on-dark); font-weight: 600; }
+.dashboard-hero nav { display: flex; flex-wrap: wrap; gap: 10px; }
+.dashboard-hero a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--platform-control-default);
+  padding-inline: 16px;
+  border: 1px solid var(--gold-border-on-dark);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 7%);
+  color: var(--sb-text);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color .2s ease, color .2s ease, transform .2s ease;
+}
+.dashboard-hero a:hover { background: var(--gold-on-dark); color: var(--sb-badge-text); transform: translateY(-2px); }
+.dashboard-hero a:focus-visible { outline: 2px solid var(--gold-on-dark); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .department-track > span { animation: grow .9s cubic-bezier(.16, 1, .3, 1) .2s backwards; }
+}
+@keyframes grow { from { width: 0; } }
 
 .stat--clickable {
   text-decoration: none;

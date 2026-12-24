@@ -29,6 +29,9 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(Map.of("message", msg.isEmpty() ? "Invalid input" : msg));
     }
 
+    public static final String DELETED_EMPLOYEE =
+            "This employee has been deleted. Restore them from the Recycle Bin first.";
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, String>> handleUnreadable(HttpMessageNotReadableException e) {
         return ResponseEntity.badRequest().body(Map.of("message", "The request could not be read. Check dates and numbers."));
@@ -36,8 +39,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> handleIntegrity(DataIntegrityViolationException e) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(Map.of("message", "This record duplicates an existing one or is still used by other records."));
+        // Raised by the reject_deleted_employee database trigger (V16); only its fixed sentence is passed on.
+        String cause = String.valueOf(e.getMostSpecificCause().getMessage());
+        String message = cause.contains(DELETED_EMPLOYEE)
+                ? DELETED_EMPLOYEE
+                : "This record duplicates an existing one or is still used by other records.";
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", message));
     }
 
     @ExceptionHandler({JpaObjectRetrievalFailureException.class, EntityNotFoundException.class})

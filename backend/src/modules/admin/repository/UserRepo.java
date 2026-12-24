@@ -9,5 +9,8 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface UserRepo extends SearchableRepository<AppUser> {
-    Optional<AppUser> findFirstByEmployeeId(Long employeeId);
+    /** The login of an employee, ignoring logins in the Recycle Bin. */
+    Optional<AppUser> findFirstByEmployeeIdAndDeletedAtIsNull(Long employeeId);
+
+    boolean existsByUsernameIgnoreCaseAndDeletedAtIsNotNull(String username);
 }

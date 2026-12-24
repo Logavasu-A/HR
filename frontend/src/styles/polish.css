@@ -1,0 +1,256 @@
+/* Visual polish shared by every page. Remove the import in main.js to switch it off. */
+
+:root {
+  --radius: 14px;
+  --radius-sm: 9px;
+  --shadow-card: 0 1px 2px rgb(16 48 43 / 5%), 0 6px 18px -10px rgb(16 48 43 / 16%);
+  --shadow-lift: 0 2px 4px rgb(16 48 43 / 6%), 0 16px 32px -14px rgb(16 48 43 / 28%);
+}
+
+/* A soft wash of the brand colours behind the workspace. */
+.main {
+  background:
+    radial-gradient(70rem 28rem at 100% -4rem, rgb(229 187 104 / 13%), transparent 70%),
+    radial-gradient(60rem 30rem at -8rem 0, rgb(23 73 63 / 8%), transparent 70%),
+    var(--bg);
+}
+.topbar { box-shadow: inset 0 -3px 0 var(--sb-accent), 0 8px 20px -12px rgb(3 26 23 / 55%); }
+.sidebar { background: linear-gradient(180deg, var(--sb-bg-start), var(--sb-bg-mid) 45%, var(--sb-bg-end)); }
+
+:is(.page-head > h1, .crud-title-wrap > h1, .platform-page-copy > h1) {
+  font-family: var(--font-title);
+  font-size: clamp(1.6rem, 2.4vw, 2rem);
+  font-weight: 700;
+}
+:is(.page-head > h1, .crud-title-wrap > h1, .platform-page-copy > h1)::after {
+  block-size: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--gold-strong), var(--gold) 55%, transparent);
+  inline-size: 4.5rem;
+}
+
+.btn.primary { background-image: linear-gradient(180deg, rgb(255 255 255 / 11%), transparent); }
+.btn:disabled { background-image: none; }
+
+.table-card { border-radius: var(--radius); box-shadow: var(--shadow-card); }
+
+.stat-icon { border-radius: 12px; background: color-mix(in srgb, var(--stat-color, var(--primary)) 13%, var(--card-bg)); }
+.stat-icon svg { stroke: var(--stat-color, var(--primary)); }
+.stat { background: linear-gradient(160deg, var(--card-bg) 55%, color-mix(in srgb, var(--stat-color, var(--primary)) 7%, var(--card-bg))); }
+
+/* Motion. "backwards" leaves no transform behind, so date pickers and menus are not clipped. */
+@media (prefers-reduced-motion: no-preference) {
+  .content { animation: rise-in .4s cubic-bezier(.16, 1, .3, 1) backwards; }
+  :is(.stats, .charts) > * { animation: rise-in .5s cubic-bezier(.16, 1, .3, 1) backwards; }
+  :is(.stats, .charts) > :nth-child(2) { animation-delay: 45ms; }
+  :is(.stats, .charts) > :nth-child(3) { animation-delay: 90ms; }
+  :is(.stats, .charts) > :nth-child(4) { animation-delay: 135ms; }
+  :is(.stats, .charts) > :nth-child(5) { animation-delay: 180ms; }
+  :is(.stats, .charts) > :nth-child(n+6) { animation-delay: 225ms; }
+  .table-card { animation: rise-in .45s cubic-bezier(.16, 1, .3, 1) 60ms backwards; }
+
+  .chart { transition: box-shadow .25s ease, border-color .25s ease, transform .25s ease; }
+  .chart:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); border-color: var(--border-strong); }
+  .stat:hover { box-shadow: var(--shadow-lift); }
+  .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 14px -8px rgb(16 48 43 / 40%); }
+  .btn:active:not(:disabled) { transform: translateY(0); }
+  .sidebar nav a svg { transition: transform .2s ease; }
+  .sidebar nav a:hover svg { transform: scale(1.12); }
+}
+@keyframes rise-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* Tables: tinted header and a gold marker on the row under the pointer. */
+:root {
+  --table-header-bg: color-mix(in srgb, var(--primary) 9%, var(--card-bg));
+  --table-header-color: var(--primary);
+  --table-row-hover: color-mix(in srgb, var(--gold) 12%, var(--card-bg));
+}
+.table-wrapper tbody tr:hover > td:first-child { box-shadow: inset 3px 0 0 var(--gold-strong); }
+
+/* Forms and popups. */
+:is(input:not([type='checkbox'], [type='radio']), select, textarea):focus {
+  box-shadow: var(--ring), 0 8px 18px -10px rgb(146 104 34 / 45%);
+}
+.modal { border-radius: 20px; box-shadow: 0 30px 70px -20px rgb(3 26 23 / 55%); }
+.modal-head {
+  background: linear-gradient(90deg, var(--primary-tint), var(--card-bg));
+  box-shadow: inset 0 3px 0 var(--gold);
+}
+.table-state-icon { color: var(--gold-strong); }
+
+/* Row actions menu and account menu popups. */
+.action-menu-pop {
+  min-inline-size: min(198px, calc(100vw - 20px));
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-block-start: 3px solid var(--gold);
+  border-radius: 14px;
+  background: linear-gradient(165deg, var(--card-bg) 55%, color-mix(in srgb, var(--gold) 10%, var(--card-bg)));
+  box-shadow: 0 22px 44px -16px rgb(3 26 23 / 42%), 0 4px 12px rgb(3 26 23 / 10%);
+}
+.action-menu-item { gap: 11px; padding: 7px 10px 7px 7px; border-radius: 10px; font-weight: 600; }
+.action-menu-item .action-menu-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--primary-tint);
+  color: var(--primary);
+}
+.action-menu-item--success .action-menu-icon { background: var(--ok-bg); color: var(--ok-text); }
+.action-menu-item--danger .action-menu-icon { background: var(--danger-tint); color: var(--danger); }
+.action-menu-item--default:is(:hover, :focus-visible):not(:disabled) { background: var(--primary-tint); }
+.action-menu-item--default:is(:hover, :focus-visible):not(:disabled) .action-menu-icon {
+  background: var(--primary);
+  color: var(--card-bg);
+}
+.action-menu-item--danger:is(:hover, :focus-visible):not(:disabled) .action-menu-icon {
+  background: var(--danger);
+  color: var(--card-bg);
+}
+.action-menu-item:disabled .action-menu-icon { background: var(--disabled-bg); }
+.action-menu-sep { margin: 6px 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .action-menu-item { transition: background-color .18s ease, color .18s ease, padding .18s ease; }
+  .action-menu-item:hover:not(:disabled) { padding-inline-start: 11px; }
+  .action-menu-icon { transition: background-color .18s ease, color .18s ease; }
+}
+
+/* Panels get a thin brand edge. */
+:is(.access-panel, .workflow-panel) { border-block-start: 3px solid var(--primary); }
+.badge { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .table-wrapper tbody tr { animation: rise-in .4s cubic-bezier(.16, 1, .3, 1) backwards; }
+  .table-wrapper tbody tr:nth-child(2) { animation-delay: 30ms; }
+  .table-wrapper tbody tr:nth-child(3) { animation-delay: 60ms; }
+  .table-wrapper tbody tr:nth-child(4) { animation-delay: 90ms; }
+  .table-wrapper tbody tr:nth-child(5) { animation-delay: 120ms; }
+  .table-wrapper tbody tr:nth-child(n+6) { animation-delay: 150ms; }
+}
+
+@media print {
+  .main { background: none; }
+}
+
+/* ---------- Areas that were still plain ---------- */
+
+/* Financial approvals and finance confirmation popups. */
+:root .finance-dialog {
+  padding: 0 clamp(1rem, 3vw, 1.5rem) 1.25rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  box-shadow: 0 30px 70px -20px rgb(3 26 23 / 55%);
+}
+:root .finance-dialog > header, :root .finance-dialog form > h2 {
+  margin: 0 calc(-1 * clamp(1rem, 3vw, 1.5rem)) 16px;
+  padding: 16px clamp(1rem, 3vw, 1.5rem);
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(90deg, var(--primary-tint), var(--card-bg));
+  box-shadow: inset 0 3px 0 var(--gold);
+}
+:root .finance-dialog header h2 { margin: 0; font-family: var(--font-title); }
+:root .finance-dialog li {
+  margin-block-end: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--gold);
+  border-radius: 10px;
+}
+
+/* Calendar popup. */
+:root .date-picker .calendar {
+  padding: 12px;
+  border-block-start: 3px solid var(--gold);
+  border-radius: 14px;
+  box-shadow: 0 22px 44px -16px rgb(3 26 23 / 42%);
+}
+:root .date-picker .calendar-bar { padding-block-end: 8px; border-block-end: 1px solid var(--line); }
+:root .date-picker .calendar button { border-radius: 9px; }
+:root .date-picker .calendar button[aria-pressed="true"] {
+  background: linear-gradient(180deg, #226154, #12372f);
+  box-shadow: 0 4px 10px -3px rgb(8 32 27 / 55%);
+}
+
+/* Section headings on workflow and report panels. */
+.workflow-panel h2 { display: flex; align-items: center; gap: 10px; font-family: var(--font-title); }
+.workflow-panel h2::before {
+  content: '';
+  inline-size: 4px;
+  block-size: 1.1em;
+  border-radius: 4px;
+  background: linear-gradient(var(--gold), var(--gold-strong));
+}
+.workflow-row { margin-block-start: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
+
+/* Empty messages such as "Nothing here yet" become a soft panel with a bell. */
+.page-head ~ p.muted:last-child {
+  padding: 56px 16px 32px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  text-align: center;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23926822' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.700 21a2 2 0 0 1-3.400 0'/%3E%3C/svg%3E") center 16px / 30px no-repeat,
+    var(--card-bg);
+}
+
+/* Notification cards. */
+.card.note { border-inline-start: 4px solid var(--border-strong); }
+.card.note.unread { border-inline-start-color: var(--gold-strong); }
+
+/* Dropdown lists and the collapsed sidebar's flyout. */
+@supports (appearance: base-select) and selector(::picker(select)) {
+  select::picker(select) { border-block-start: 3px solid var(--gold); border-radius: 12px; box-shadow: 0 22px 44px -16px rgb(3 26 23 / 42%); }
+}
+.sidebar-submenu a { border-radius: 8px; }
+
+@media print {
+  .page-head ~ p.muted:last-child { background: none; border: 0; }
+}
+
+/* ---------- Top bar, matched to the side menu ---------- */
+@media screen and (width >= 768px) {
+  .shell .topbar {
+    --toolbar-control-height: 2.5rem;
+    min-block-size: 64px;
+    background: linear-gradient(90deg, var(--sb-bg-start), var(--sb-bg-mid) 55%);
+  }
+  .shell .topbar :is(.btn.topbar-back, .topbar-back .btn, button.topbar-back) {
+    border: 1px solid rgb(255 255 255 / 18%);
+    background: rgb(255 255 255 / 8%);
+    color: #fff;
+  }
+  .shell .topbar :is(.active-company-badge, .bell, .finance-trigger, .account-trigger) {
+    border-color: rgb(255 255 255 / 16%);
+    border-radius: 10px;
+    background: rgb(255 255 255 / 7%);
+  }
+  .shell .topbar :is(.bell, .finance-trigger, .account-trigger):hover { border-color: var(--sb-accent); }
+  .shell .topbar .account-avatar { border-radius: 50%; background: #fff; color: #0d2b26; box-shadow: 0 0 0 2px var(--sb-accent); }
+}
+
+/* ---------- One fit for every page: same corners, heights and spacing ---------- */
+@media screen {
+  :root { --radius: 14px; --radius-sm: 10px; }
+
+  :root .btn { border-radius: 10px; }
+  :root .btn.small { border-radius: 9px; }
+  :root :is(input:not([type='checkbox'], [type='radio'], [type='range']), select:not([multiple], [size]), textarea) { border-radius: 10px; }
+  :root :is(.action-menu-btn, .input-trailing-btn, .password-toggle, select.page-size) { border-radius: 9px; }
+
+  :root .content :is(.card, .table-card, .account-banner, .account-panel) { border-radius: 14px; }
+  :root .content :is(.card, .table-card) { border-color: var(--border); }
+  :root .modal { border-radius: 18px; }
+}
+@media screen and (width >= 768px) {
+  :root { --content-gutter: 24px; }
+
+  :root .content .btn:not(.small),
+  :root .modal .btn:not(.small) { min-height: 40px; }
+  :root .content .btn.small { min-height: 32px; }
+  :root .content :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select:not([multiple], [size], .page-size)),
+  :root .modal :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select:not([multiple], [size])) { min-height: 40px; }
+  :root .content select.page-size { height: 32px; }
+
+  :root .content :is(.page-head, .crud-header) { margin-block-end: 18px; }
+  :root .content .card.pad { padding: 18px 20px; }
+}

@@ -72,7 +72,7 @@ const sectionIcons = {
 const masterIcons = { Organization: 'organization', Attendance: 'clock', Leave: 'calendar', Payroll: 'payroll', Expenses: 'expense' }
 const groupLabels = {
   Leave: 'Leave management', Attendance: 'Attendance', Recruitment: 'Hiring',
-  Expenses: 'Expense management', Performance: 'Performance management', Administration: 'User access & audit',
+  Expenses: 'Expense management', Performance: 'Performance', Administration: 'User access & audit',
 }
 const branch = (id, title, icon, links) => ({ id, title, icon, links })
 const sections = computed(() => props.groups.map(({ name, list }) => {
@@ -196,6 +196,14 @@ watch([() => route.path, activeBranchId], ([, id]) => {
   if (id) expandedId.value = id
 }, { immediate: true })
 
+// Keep the page you are on visible, however far down the menu it sits.
+async function revealCurrent() {
+  await nextTick()
+  nav.value?.querySelector('a[aria-current="page"]')?.scrollIntoView({ block: 'nearest' })
+}
+watch([() => route.path, rail, sections], revealCurrent)
+onMounted(revealCurrent)
+
 watch([rail, sections, () => route.path], () => closePreview())
 watch([rail, () => route.path], () => closeRailPanel(false))
 
@@ -302,7 +310,8 @@ defineExpose({ focusNavigation, clearSearch })
 <template>
   <aside class="sidebar hr-sidebar" :class="{ open, 'is-collapsed': rail, 'is-tablet': tablet }" @keydown.tab="trapDrawerFocus">
     <div class="sidebar-brand">
-      <img src="/hrms-logo-on-dark.svg" alt="HRMS People Platform" width="128" height="34" />
+      <img src="/hrms-icon.svg?v=3" :alt="rail ? 'HRMS Human Resources' : ''" width="44" height="44" />
+      <span v-if="!rail" class="sidebar-wordmark"><strong>HRMS</strong><small>Human Resources</small></span>
       <button v-if="!tablet" ref="toggle" type="button" class="sidebar-icon-button sidebar-collapse"
         :aria-label="rail ? 'Expand sidebar' : 'Collapse sidebar'"
         :title="rail ? 'Expand sidebar' : 'Collapse sidebar'" :aria-expanded="!rail" :aria-controls="navId" @click="toggleRail">
@@ -310,6 +319,8 @@ defineExpose({ focusNavigation, clearSearch })
           <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>
           <path :d="rail ? 'm13 9 3 3-3 3' : 'm16 9-3 3 3 3'"/>
         </svg>
+        <svg class="collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
       </button>
       <button type="button" class="sidebar-icon-button sidebar-close" aria-label="Close navigation menu" @click="emit('close')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
@@ -613,4 +624,87 @@ defineExpose({ focusNavigation, clearSearch })
   .sidebar-brand { min-height: 56px; }
   .sidebar-search input { font-size: 16px; }
 }
+
+/* Closed sidebar: the same pine and gold as the open menu, sized so every module stays in view. */
+.collapse-chevron { display: none; }
+.hr-sidebar.is-collapsed { overflow: visible; box-shadow: 6px 0 18px -12px rgb(3 26 23 / 60%); }
+.is-collapsed .sidebar-brand {
+  position: relative; min-height: 64px; justify-content: center; padding-block: 8px;
+  border-bottom: 1px solid var(--sb-border);
+}
+.is-collapsed .sidebar-brand img {
+  width: 44px; height: 44px; padding: 2px; object-fit: contain; object-position: center;
+  border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--sb-accent);
+}
+.is-collapsed .sidebar-brand .sidebar-collapse {
+  position: absolute; z-index: 2; top: 50%; right: -11px; translate: 0 -50%;
+  width: 22px; height: 22px; min-width: 0; min-height: 0;
+  border: 1px solid var(--sb-accent); border-radius: 50%; background: var(--sb-bg-mid); color: var(--sb-accent);
+}
+.is-collapsed .sidebar-collapse > svg:not(.collapse-chevron) { display: none; }
+.is-collapsed .sidebar-collapse .collapse-chevron { display: block; width: 12px; height: 12px; color: inherit; }
+.is-collapsed .sidebar-collapse:hover { background: var(--sb-accent); color: var(--sb-bg-mid); }
+.is-collapsed .sidebar-search-area { padding-block: 8px 2px; }
+.is-collapsed nav { display: flex; flex-direction: column; padding-block: 4px; scrollbar-width: none; }
+/* Buttons share the height available and shrink on short screens instead of being cut off. */
+.is-collapsed .sidebar-rail { display: flex; flex: 1; min-height: 0; flex-direction: column; align-items: center; gap: 3px; }
+.hr-sidebar.is-collapsed .sidebar-rail .rail-button {
+  position: relative; width: 44px; height: auto; min-height: 30px; flex: 0 1 42px; border-radius: 11px;
+}
+.hr-sidebar.is-collapsed .rail-button > svg { width: 20px; height: 20px; color: var(--sb-text-2); }
+.hr-sidebar.is-collapsed .rail-button:is(:hover, [aria-expanded="true"]) > svg { color: var(--sb-accent); }
+.hr-sidebar.is-collapsed .rail-button.nav-active { background: var(--sb-active-bg); box-shadow: inset 0 0 0 1px var(--sb-active-border); }
+.hr-sidebar.is-collapsed .rail-button.nav-active > svg { color: var(--sb-accent); }
+.hr-sidebar.is-collapsed .rail-button.nav-active::before {
+  content: ''; position: absolute; left: -14px; top: 20%; bottom: 20%; width: 3px;
+  border-radius: 0 3px 3px 0; background: var(--sb-accent);
+}
+.is-collapsed .sidebar-footer { margin-inline: 8px; padding-block: 8px; }
+.is-collapsed .sidebar-user-card { justify-content: center; flex: 0 0 auto; padding: 2px; border-radius: 50%; }
+.is-collapsed .sidebar-avatar { box-shadow: 0 0 0 2px var(--sb-accent); }
+
+/* Open and closed menu: the brand row lines up with the top bar and shares its gold line. */
+@media (width >= 768px) {
+  .hr-sidebar .sidebar-brand { flex-shrink: 0; min-height: 64px; box-shadow: inset 0 -3px 0 var(--sb-accent); border-bottom: 0; }
+  .hr-sidebar:not(.is-collapsed) { width: 16rem; border-right: 0; box-shadow: 6px 0 18px -12px rgb(3 26 23 / 60%); }
+  .hr-sidebar:not(.is-collapsed) .sidebar-search-area { padding-top: 10px; }
+  .hr-sidebar:not(.is-collapsed) .sidebar-collapse { width: 34px; height: 34px; border-radius: 10px; color: var(--sb-accent); }
+  .hr-sidebar:not(.is-collapsed) .sidebar-avatar { background: #fff; color: #0d2b26; box-shadow: 0 0 0 2px var(--sb-accent); }
+  .hr-sidebar:not(.is-collapsed) .sidebar-user-card { padding: 6px; border-radius: 12px; }
+}
+/* On shorter screens the headings give way to thin dividers, so more of the menu is in view. */
+@media (width >= 768px) and (height < 860px) {
+  .hr-sidebar:not(.is-collapsed) .sidebar-section-title {
+    position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .hr-sidebar:not(.is-collapsed) .sidebar-section + .sidebar-section {
+    margin-top: 3px; padding-top: 3px; border-top: 1px solid rgb(255 255 255 / 9%);
+  }
+  .hr-sidebar:not(.is-collapsed) nav .sidebar-row { min-height: 33px; margin-block: 0; }
+}
+
+/* One badge for the open and closed menu. */
+.hr-sidebar .sidebar-brand img {
+  flex: none; width: 44px; height: 44px; padding: 2px; object-fit: contain; object-position: center;
+  border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--sb-accent);
+}
+.sidebar-wordmark { display: grid; flex: 1; min-width: 0; margin-inline-start: 11px; line-height: 1.15; }
+.sidebar-wordmark strong { font-family: var(--font-title); font-size: 1.25rem; letter-spacing: .06em; color: #fff; }
+.sidebar-wordmark small {
+  font-size: .5625rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
+  white-space: nowrap; color: var(--sb-accent);
+}
+
+/* The page you are on inside a group is solid gold; its parent is only softly tinted. */
+.hr-sidebar:not(.is-collapsed) button.sidebar-row.nav-active {
+  border-color: rgb(255 255 255 / 14%); background: rgb(255 255 255 / 8%); color: #fff; box-shadow: none;
+}
+.hr-sidebar .sidebar-child.nav-active[aria-current="page"],
+.hr-sidebar .sidebar-child.nav-active[aria-current="page"]:hover {
+  border-color: #f3dfa6;
+  background: linear-gradient(135deg, #f7e7b4 0%, #dfbb68 45%, #b98d3a 100%);
+  color: #241a05; font-weight: 700;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 6px 14px -8px rgb(223 187 104 / 75%);
+}
+.hr-sidebar .sidebar-child[aria-current="page"]::after { background: #241a05; }
 </style>

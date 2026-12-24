@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getProfile } from '@/modules/selfservice/services/selfService'
-import { auth, can, isEmployee } from '@/shared/auth'
+import { auth, isEmployee } from '@/shared/auth'
 import { changePassword, logout } from '../services/authService'
 import { errorMessage, pretty } from '@/shared/utils'
 
@@ -19,7 +19,7 @@ const contact = computed(() => [
   ['Work email', profile.value?.email || auth.user?.email],
   ['Phone', profile.value?.phone],
   ['Employee code', profile.value?.employeeCode || auth.user?.employeeCode],
-])
+].filter(([, value]) => value))
 const organization = computed(() => [
   ['Department', profile.value?.department?.name],
   ['Designation', profile.value?.designation?.name],
@@ -28,15 +28,6 @@ const organization = computed(() => [
   ['Date joined', profile.value?.dateOfJoining],
   ['Holiday calendar', profile.value?.holidayList?.name],
 ])
-const modules = Object.entries({
-  dashboard: 'Dashboard', core: 'Core HR', leave: 'Leave', attendance: 'Attendance',
-  payroll: 'Payroll', recruitment: 'Recruitment', expense: 'Expenses',
-  performance: 'Performance', admin: 'Administration',
-})
-const access = computed(() => modules.map(([key, label]) => ({
-  label,
-  actions: ['read', 'write', 'approve'].filter((action) => can(`${key}:${action}`)),
-})))
 const session = computed(() => {
   try {
     const payload = auth.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
@@ -48,6 +39,12 @@ const session = computed(() => {
   } catch {
     return null
   }
+})
+const timeLeft = computed(() => {
+  const minutes = Math.ceil(((session.value?.expires || 0) - now.value) / 60000)
+  if (minutes <= 0) return 'Session expired'
+  const hours = Math.floor(minutes / 60)
+  return (hours ? `${hours} h ` : '') + `${minutes % 60} min left`
 })
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -80,6 +77,11 @@ const passwordFields = [
   { key: 'new', label: 'New password', value: newPassword, placeholder: 'At least 8 characters' },
   { key: 'repeat', label: 'Confirm new password', value: repeat, placeholder: 'Re-enter new password' },
 ]
+
+const checks = computed(() => [
+  { label: 'At least 8 characters', met: newPassword.value.length >= 8 },
+  { label: 'Both new passwords match', met: newPassword.value !== '' && newPassword.value === repeat.value },
+])
 
 async function save() {
   error.value = ''
@@ -153,30 +155,33 @@ async function save() {
           </template>
         </section>
 
+
         <section class="card account-panel">
           <div class="account-panel-heading">
-            <h2>Role &amp; permissions</h2>
-            <span v-if="auth.user?.role" class="badge">{{ pretty(auth.user.role) }}</span>
+            <h2>Current session</h2>
+            <span v-if="session" class="badge" :class="session.remaining ? 'active' : 'closed'">{{ session.remaining ? 'Active' : 'Expired' }}</span>
           </div>
-          <ul class="account-permissions">
-            <li v-for="module in access" :key="module.label">
-              <strong>{{ module.label }}</strong>
-              <div class="account-permission-tags">
-                <span v-for="action in module.actions" :key="action" class="badge" :class="action === 'approve' ? 'approved' : action === 'write' ? 'update' : ''">{{ pretty(action) }}</span>
-                <span v-if="!module.actions.length" class="muted">No access</span>
-              </div>
-            </li>
-          </ul>
+          <template v-if="session">
+            <progress class="session-progress" :value="session.remaining" max="1" aria-label="Session time remaining"></progress>
+            <p class="session-left">{{ timeLeft }}</p>
+            <dl class="session-details">
+              <dt>Signed in as</dt><dd>{{ auth.user?.username }}</dd>
+              <dt>Signed in</dt><dd>{{ dateTime.format(session.issued) }}</dd>
+              <dt>Expires</dt><dd>{{ dateTime.format(session.expires) }}</dd>
+            </dl>
+          </template>
+          <p v-else class="muted">Session timing is unavailable.</p>
         </section>
       </div>
 
       <div class="account-stack">
         <form class="card account-panel" @submit.prevent="save">
           <h2>Change password</h2>
+          <p class="account-hint">Use a password you do not use anywhere else.</p>
           <div v-if="error" class="alert">{{ error }}</div>
-          <div v-if="done" class="alert ok">Password changed.</div>
+          <div v-if="done" class="alert ok">Password changed. Any other signed-in devices have been signed out.</div>
           <div class="form-grid">
-            <div v-for="field in passwordFields" :key="field.key" class="field" :class="{ wide: field.key === 'current' }">
+            <div v-for="field in passwordFields" :key="field.key" class="field wide">
               <label :for="`cp-${field.key}`">{{ field.label }} <span class="req">*</span></label>
               <div class="password-input">
                 <input
@@ -191,26 +196,15 @@ async function save() {
               </div>
             </div>
           </div>
+          <ul class="password-checks" aria-live="polite">
+            <li v-for="check in checks" :key="check.label" :class="{ met: check.met }">
+              {{ check.label }}<span class="sr-only">{{ check.met ? ' (done)' : ' (not yet)' }}</span>
+            </li>
+          </ul>
           <div class="account-actions password-submit">
             <button class="btn small primary" type="submit" :disabled="busy">{{ busy ? 'Saving…' : 'Update password' }}</button>
           </div>
         </form>
-
-        <section class="card account-panel">
-          <div class="account-panel-heading">
-            <h2>Current session</h2>
-            <span v-if="session" class="badge" :class="session.remaining ? 'active' : 'closed'">{{ session.remaining ? 'Active' : 'Expired' }}</span>
-          </div>
-          <template v-if="session">
-            <progress class="session-progress" :value="session.remaining" max="1" aria-label="Session time remaining"></progress>
-            <dl class="session-details">
-              <dt>Signed in as</dt><dd>{{ auth.user?.username }}</dd>
-              <dt>Signed in</dt><dd>{{ dateTime.format(session.issued) }}</dd>
-              <dt>Expires</dt><dd>{{ dateTime.format(session.expires) }}</dd>
-            </dl>
-          </template>
-          <p v-else class="muted">Session timing is unavailable.</p>
-        </section>
       </div>
     </div>
   </div>
@@ -219,15 +213,14 @@ async function save() {
 <style scoped>
 .account-page .page-head,
 .account-banner,
-.account-panel-heading,
-.account-permissions li {
+.account-panel-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
-.account-actions, .account-name, .account-permission-tags {
+.account-actions, .account-name {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -263,15 +256,9 @@ async function save() {
   border-bottom: 1px solid var(--line);
 }
 .account-label { font-size: 12px; color: var(--muted); margin: 14px 0 8px; }
-.account-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.account-details { grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }
 dt { color: var(--muted); font-size: 12px; }
 dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
-.account-permissions { padding: 0; margin: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--radius-sm); }
-.account-permissions li { min-height: 38px; padding: 6px 10px; flex-wrap: wrap; }
-.account-permissions li + li { border-top: 1px solid var(--line); }
-.account-permissions li:nth-child(even) { background: var(--bg); }
-.account-permissions .badge { padding-inline: 7px; }
-.account-permissions .badge::before { display: none; }
 .password-input { position: relative; }
 .password-input input { padding-right: 64px; }
 .password-toggle {
@@ -292,6 +279,99 @@ dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .session-details { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 18px; margin: 12px 0 0; }
 .session-details dd { margin: 0; }
 
+/* Banner */
+.account-banner {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(18px, 3vw, 28px);
+  border: 0;
+  border-radius: 20px;
+  color: var(--sb-text);
+  background: linear-gradient(120deg, var(--sb-bg-start), var(--sb-bg-mid) 60%, var(--sb-bg-end));
+  box-shadow: 0 18px 34px -18px rgb(3 26 23 / 60%);
+}
+.account-banner::after {
+  content: '';
+  position: absolute;
+  inline-size: 24rem;
+  block-size: 24rem;
+  inset: -13rem -6rem auto auto;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgb(242 203 124 / 34%), transparent 68%);
+}
+.account-banner > * { position: relative; z-index: 1; }
+.account-avatar {
+  width: 68px;
+  height: 68px;
+  font-size: 24px;
+  color: var(--sb-badge-text);
+  background: var(--gold-on-dark);
+  box-shadow: 0 0 0 4px var(--gold-tint-on-dark), 0 0 0 5px var(--gold-border-on-dark);
+}
+.account-name h2 { color: inherit; font-family: var(--font-title); font-size: clamp(1.2rem, 2.4vw, 1.6rem); }
+.account-identity .muted { color: var(--sb-text-2); }
+.account-name .badge { background: var(--gold-tint-on-dark); color: var(--gold-on-dark); }
+.account-summary > div { background: rgb(255 255 255 / 7%); border-color: var(--gold-border-on-dark); }
+.account-summary dt { color: var(--sb-text-2); }
+
+/* Panels */
+.account-panel { padding: 22px; box-shadow: var(--shadow-card); }
+.account-panel h2 { display: flex; align-items: center; gap: 10px; font-family: var(--font-title); }
+.account-panel h2::before {
+  content: '';
+  inline-size: 4px;
+  block-size: 1.1em;
+  border-radius: 4px;
+  background: linear-gradient(var(--gold), var(--gold-strong));
+}
+.account-details > div { padding: 11px 14px; border-inline-start: 3px solid var(--primary-tint-2); }
+.account-details > div { transition: background-color .2s ease, border-color .2s ease; }
+.account-details > div:hover { border-inline-start-color: var(--gold-strong); background: var(--panel); }
+
+/* Password and session */
+.password-submit .btn { padding-inline: 20px; }
+.session-progress {
+  appearance: none;
+  height: 10px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--primary-tint);
+}
+.session-progress::-webkit-progress-bar { background: var(--primary-tint); }
+.session-progress::-webkit-progress-value { background: linear-gradient(90deg, var(--primary), var(--gold)); border-radius: 999px; }
+.session-progress::-moz-progress-bar { background: var(--primary); border-radius: 999px; }
+.session-left { margin: 8px 0 0; color: var(--primary); font-weight: 700; text-align: right; }
+
+/* Layout */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.account-page { max-inline-size: 72rem; margin-inline: auto; }
+.account-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.account-stack { gap: 20px; }
+.account-banner { margin-bottom: 20px; }
+.account-panel { border-radius: 16px; }
+.account-label:first-of-type { margin-top: 0; }
+.account-hint { margin: -4px 0 14px; color: var(--muted); font-size: 13px; }
+.password-checks { display: grid; gap: 6px; margin: 14px 0 0; padding: 12px 14px; list-style: none; border-radius: 12px; background: var(--bg); }
+.password-checks li { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13px; }
+.password-checks li::before {
+  content: '';
+  inline-size: 14px;
+  block-size: 14px;
+  flex: none;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+}
+.password-checks li.met { color: var(--primary); font-weight: 600; }
+.password-checks li.met::before { border-color: var(--primary); background: var(--primary); box-shadow: inset 0 0 0 3px var(--card-bg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .account-banner, .account-stack > * { animation: rise-in .5s cubic-bezier(.16, 1, .3, 1) backwards; }
+  .account-stack > :nth-child(2) { animation-delay: 90ms; }
+  .password-checks li, .password-checks li::before { transition: color .2s ease, background-color .2s ease; }
+}
+
 @media (width < 1025px) {
   .account-grid { grid-template-columns: minmax(0, 1fr); }
   .password-toggle { inset-block: 0; min-inline-size: var(--tap-target); min-block-size: var(--tap-target); }
@@ -300,6 +380,7 @@ dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 @media (max-width: 430px) {
   .account-details { grid-template-columns: minmax(0, 1fr); }
   .account-panel, .account-banner { padding: 14px; }
+  .account-avatar { width: 52px; height: 52px; font-size: 18px; }
   .password-submit .btn { width: 100%; }
 }
 </style>

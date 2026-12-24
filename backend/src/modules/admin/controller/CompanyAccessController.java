@@ -113,7 +113,7 @@ public class CompanyAccessController {
                            user_id, username, permission, effect, reason, expires_at
                     from company_access_change where tenant_id=? and status='APPLIED'
                     order by user_id, permission, reviewed_at desc, id desc
-                ) latest join company_user u on u.tenant_id=? and u.id=latest.user_id
+                ) latest join company_user u on u.tenant_id=? and u.id=latest.user_id and u.deleted_at is null
                 where latest.effect <> 'INHERIT'
                   and (latest.expires_at is null or latest.expires_at > current_timestamp)
                 order by latest.username, latest.permission
@@ -136,6 +136,7 @@ public class CompanyAccessController {
         if (previous != null) AdminControllers.checkPermissions(previous.permissions(), tenantScope);
         var proposed = request.values();
         AdminControllers.checkPermissions(proposed.permissions(), tenantScope);
+        if (previous != null) AdminControllers.keepOwnAdministration(previous.name(), proposed.permissions());
         if (!CompanyPermissions.addsSensitiveAccess(previous == null ? Set.of() : previous.permissions(), proposed.permissions())) {
             var savedId = saveRole(role, proposed).getId();
             recordRole(actor, savedId, null, null, previous, proposed,
@@ -313,7 +314,8 @@ public class CompanyAccessController {
     }
 
     private AppUser user(long id) {
-        return users.findById(id).orElseThrow(() -> ApiException.notFound("Company user not found."));
+        return users.findById(id).filter(found -> found.getDeletedAt() == null)
+                .orElseThrow(() -> ApiException.notFound("Company user not found."));
     }
 
     private void checkTarget(AppUser user) {

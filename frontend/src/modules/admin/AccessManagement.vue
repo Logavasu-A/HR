@@ -1,24 +1,16 @@
 <script setup>
 import DatePicker from '@/shared/components/DatePicker.vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { auth, can, grants } from '@/shared/auth'
 import api from '@/shared/api'
 import { errorMessage } from '@/shared/utils'
+import { confirmRun } from '@/shared/confirmation'
 import { resources, selfResources } from '@/modules'
 import PermissionTree from './PermissionTree.vue'
-import { actionLabel, buildPermissionTree } from './permissionHierarchy'
+import { actionLabel, buildPermissionTree, moduleLabels as labels } from './permissionHierarchy'
 import { canAccessPage, modulePermission, pagePath } from '@/shared/pageAccess'
 import { masterCategories } from '@/shared/masterData'
 
-const labels = {
-  dashboard: 'Overview', core: 'Core HR', attendance: 'Attendance', leave: 'Leave',
-  payroll: 'Payroll', recruitment: 'Recruitment', expense: 'Expenses',
-  performance: 'Performance', admin: 'Administration', 'employee-bank': 'Employee banking',
-  sensitive: 'Financial approvals',
-  'recycle-bin': 'Recycle Bin',
-  'master-data': 'Master Data management',
-  reports: 'Report printing',
-}
 const tabs = [['roles', 'Role permissions'], ['users', 'User access'], ['review', 'Access review']]
 const templates = {
   'HR manager': ['dashboard:read', 'core:read', 'core:create', 'core:update', 'attendance:read', 'leave:read', 'leave:approve', 'leave:reject'],
@@ -61,7 +53,13 @@ const operations = computed(() => catalog.value.filter(permission =>
   && (!permission.endsWith(':write') || permission.startsWith('employee-bank:'))
   && (!permission.endsWith(':approve') || modulePermission(permission)
     || ['leave:approve', 'expense:approve', 'sensitive:approve'].includes(permission))))
-const permissionTree = computed(() => buildPermissionTree(resources, labels, operations.value, filter.value))
+// payroll:approve and performance:approve are role grants without a user override.
+const roleOperations = computed(() => [...new Set([
+  ...operations.value,
+  ...catalog.value.filter(permission => permission.endsWith(':approve') && !modulePermission(permission)),
+])])
+const permissionTree = computed(() => buildPermissionTree(resources, labels,
+  tab.value === 'roles' ? roleOperations.value : operations.value, filter.value))
 const viewingOwnAccess = computed(() => userId.value !== '' && userId.value === String(auth.user?.id))
 const userEditRestriction = computed(() => {
   if (viewingOwnAccess.value) return 'Another company administrator must change your access.'
@@ -71,14 +69,42 @@ const userEditRestriction = computed(() => {
 const editUser = computed(() => Boolean(userAccess.value && !userEditRestriction.value))
 const editRole = computed(() => roleId.value ? can('admin:update') : can('admin:create'))
 const userSelection = computed(() => users.value.find(user => String(user.id) === userId.value))
+function matchesSelects(user) {
+  return (!userRoleFilter.value || String(user.role?.id) === userRoleFilter.value)
+    && (!statusFilter.value || String(user.active) === statusFilter.value)
+}
 const availableUsers = computed(() => {
   const keyword = userFilter.value.trim().toLowerCase()
   return users.value.filter(user => String(user.id) === userId.value || (
-    (!userRoleFilter.value || String(user.role?.id) === userRoleFilter.value)
-    && (!statusFilter.value || String(user.active) === statusFilter.value)
+    matchesSelects(user)
     && `${user.username} ${user.email || ''} ${user.employee?.fullName || ''}`.toLowerCase().includes(keyword)
   ))
 })
+// Suggestions shown under Find users; names that start with the typed text come first.
+const userMatches = computed(() => {
+  const keyword = userFilter.value.trim().toLowerCase()
+  if (!keyword && !userRoleFilter.value && !statusFilter.value) return []
+  const starts = user => [user.username, user.employee?.fullName]
+    .some(value => value?.toLowerCase().startsWith(keyword))
+  return users.value
+    .filter(matchesSelects)
+    .filter(user => `${user.username} ${user.email || ''} ${user.employee?.fullName || ''}`.toLowerCase().includes(keyword))
+    .sort((first, second) => starts(second) - starts(first))
+})
+const filtering = computed(() => Boolean(userFilter.value.trim() || userRoleFilter.value || statusFilter.value))
+// Do not leave a user selected who is excluded by the new filter, unless that would discard unsaved changes.
+watch([userRoleFilter, statusFilter], () => {
+  const selected = userSelection.value
+  if (!selected || matchesSelects(selected) || userDelta.value.length || busy.value) return
+  userId.value = ''
+  chooseUser()
+})
+function pickUser(user) {
+  if (!user || busy.value) return
+  userId.value = String(user.id)
+  userFilter.value = ''
+  chooseUser()
+}
 const sensitiveRoles = computed(() => roles.value.map(role => ({
   name: role.name,
   grants: operations.value.filter(permission => (/^(admin|payroll|employee-bank|sensitive|recycle-bin|master-data|reports):/
@@ -100,6 +126,7 @@ function inRecordScope(permission) {
   const scope = userAccess.value.recordScope
   if (scope === 'COMPANY') return true
   if (!['DEPARTMENT', 'BRANCH', 'DIRECT_REPORTS'].includes(scope)) return false
+  if (permission === 'reports:print' || permission === 'master-data:read') return true
   const [module, action] = (modulePermission(permission) || permission).split(':')
   return (action === 'read' && ['core', 'attendance', 'leave', 'expense', 'performance'].includes(module))
     || (['approve', 'reject'].includes(action) && ['leave', 'expense'].includes(module))
@@ -184,7 +211,7 @@ function normalizeRoleGroup(permission) {
   const module = permission.split(':')[0]
   const legacy = [module + ':write', module + ':approve', module + ':*']
   if (!legacy.some(value => roleValues.value.includes(value))) return
-  const explicit = operations.value.filter(value => value.startsWith(module + ':') && grants(roleValues.value, value))
+  const explicit = roleOperations.value.filter(value => value.startsWith(module + ':') && grants(roleValues.value, value))
   roleValues.value = [...new Set([...roleValues.value.filter(value => !legacy.includes(value)), ...explicit])]
 }
 
@@ -206,7 +233,7 @@ function setScope(value) {
 function expandWildcard() {
   roleValues.value = [...new Set([
     ...roleValues.value.filter(permission => permission !== '*'),
-    ...operations.value.filter(permission => !modulePermission(permission)
+    ...roleOperations.value.filter(permission => !modulePermission(permission)
       && !/^(employee-bank|recycle-bin|reports|master-data):/.test(permission)
       && permission !== 'sensitive:approve'),
   ])]
@@ -219,7 +246,7 @@ const modulePermissions = key => operations.value.filter(permission => permissio
 function allowModule(key) {
   if (!editUser.value || busy.value) return
   const next = { ...changes.value }
-  for (const permission of modulePermissions(key)) {
+  for (const permission of modulePermissions(key).filter(inRecordScope)) {
     if (activeOverride(permission)?.effect === 'ALLOW') delete next[permission]
     else next[permission] = 'ALLOW'
   }
@@ -303,7 +330,13 @@ function saveOverrides() {
 }
 
 function assignRole() {
-  run(async () => {
+  const person = users.value.find(user => String(user.id) === String(userId.value))?.username || 'this user'
+  const role = roles.value.find(item => String(item.id) === String(nextRoleId.value))?.name || 'the selected role'
+  confirmRun({
+    title: 'Change role?',
+    message: person + ' will get the role "' + role + '". Sensitive roles wait for a second reviewer first.',
+    confirmLabel: 'Request assignment',
+  }, { run, error, notice }, async () => {
     const selected = userId.value
     const { data } = await api.post(`/admin/users/${selected}/access/role`, {
       roleId: Number(nextRoleId.value), reason: assignmentReason.value.trim(),
@@ -315,7 +348,11 @@ function assignRole() {
 }
 
 function decide(id, approved, kind = 'user') {
-  run(async () => {
+  confirmRun({
+    title: approved ? 'Approve access request?' : 'Reject access request?',
+    message: approved ? 'The requested access will take effect.' : 'The request will be closed and no access will change.',
+    confirmLabel: approved ? 'Approve' : 'Reject', danger: !approved,
+  }, { run, error, notice }, async () => {
     const path = kind === 'role' ? `/admin/access/roles/${id}/decision` : `/admin/access/${id}/decision`
     await api.post(path, { approved })
     if (kind === 'role' && approved) {
@@ -426,7 +463,8 @@ onMounted(() => run(async () => {
 
     <section v-else-if="tab === 'users'" class="card access-panel" aria-label="User access">
       <div class="access-controls">
-        <label>Find users<input v-model="userFilter" type="search" placeholder="Name or email" /></label>
+        <label>Find users<input v-model="userFilter" type="search" placeholder="Name or email"
+          @keydown.enter.prevent="pickUser(userMatches[0])" /></label>
         <label>Role filter
           <select v-model="userRoleFilter">
             <option value="">All roles</option>
@@ -446,6 +484,17 @@ onMounted(() => run(async () => {
         </label>
         <label v-if="userAccess">Filter actions<input v-model="filter" type="search" placeholder="Page, module, or action" /></label>
       </div>
+      <template v-if="filtering">
+        <ul v-if="userMatches.length" class="user-matches" aria-label="Matching users">
+          <li v-for="user in userMatches.slice(0, 8)" :key="user.id">
+            <button type="button" class="btn small" :disabled="busy" @click="pickUser(user)">
+              {{ user.username }}<template v-if="user.employee?.fullName"> · {{ user.employee.fullName }}</template> · {{ user.role?.name }}
+            </button>
+          </li>
+          <li v-if="userMatches.length > 8">{{ userMatches.length - 8 }} more. Keep typing to narrow the list.</li>
+        </ul>
+        <p v-else role="status">No users match these filters.</p>
+      </template>
       <p v-if="loadingUser" role="status">Loading access…</p>
       <p v-else-if="!userAccess">Select a company user to view their effective access.</p>
       <template v-else>
@@ -474,12 +523,18 @@ onMounted(() => run(async () => {
           </ul>
         </details>
         <p class="permission-note">Set Allow or Deny on individual page actions. Allow entire module stages module-wide grants. Existing page denials and the user’s record scope still apply.</p>
+        <p v-if="userAccess.recordScope !== 'COMPANY'" class="access-read-only" role="status">
+          {{ userAccess.recordScope === 'SELF'
+            ? 'This role has self scope, so module pages stay blocked and Allow is unavailable.'
+            : 'This role has a limited record scope. Allow is unavailable for actions outside it.' }}
+          To give more access, assign another role or change this role’s record scope.
+        </p>
         <p v-if="filter.trim() && !permissionTree.length" role="status">No matching pages or actions.</p>
         <PermissionTree :nodes="permissionTree" :searching="Boolean(filter.trim())">
           <template #module-actions="{ module }">
             <button v-if="editUser && !['recycle-bin', 'reports', 'master-data'].includes(module.key)" type="button" class="btn small tonal"
               :aria-label="'Allow entire ' + module.title + ' module'"
-              :disabled="busy || modulePermissions(module.key).every(permission => overrideChoice(permission) === 'ALLOW')"
+              :disabled="busy || modulePermissions(module.key).filter(inRecordScope).every(permission => overrideChoice(permission) === 'ALLOW')"
               @click="allowModule(module.key)">Allow entire module</button>
           </template>
           <template #actions="{ page }">
@@ -496,7 +551,7 @@ onMounted(() => run(async () => {
                   :value="overrideChoice(permission)"
                   :disabled="!editUser || busy" @change="selectOverride(permission, $event.target.value)">
                   <option value="INHERIT">Inherit role</option>
-                  <option value="ALLOW">Allow</option>
+                  <option value="ALLOW" :disabled="!inRecordScope(permission)">{{ inRecordScope(permission) ? 'Allow' : 'Allow (outside scope)' }}</option>
                   <option value="DENY">Deny</option>
                 </select>
                 <small v-if="changes[permission]">Unsaved change</small>
@@ -605,6 +660,7 @@ onMounted(() => run(async () => {
   border-radius: var(--radius-sm); background: var(--page-bg); color: var(--text-2);
 }
 .access-page-list { list-style: none; margin: 0; }
+.user-matches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; padding: 0; list-style: none; }
 .permission-note { margin: 0 0 12px; color: var(--muted); font-size: .875rem; }
 .permission-action-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: 8px;
@@ -620,4 +676,28 @@ onMounted(() => run(async () => {
   padding: 2px 6px; border-radius: 1rem; font-size: .75rem; color: var(--idle-text); background: var(--idle-bg);
 }
 .permission-status.allowed { color: var(--ok-text); background: var(--ok-bg); }
+
+/* Motion. "backwards" leaves no transform behind, so date pickers and menus are not clipped or re-layered. */
+@media (prefers-reduced-motion: no-preference) {
+  .access-panel { animation: rise .35s cubic-bezier(.16, 1, .3, 1) backwards; }
+  .access-controls > * { animation: rise .4s cubic-bezier(.16, 1, .3, 1) backwards; }
+  .access-controls > :nth-child(2) { animation-delay: 50ms; }
+  .access-controls > :nth-child(3) { animation-delay: 100ms; }
+  .access-controls > :nth-child(4) { animation-delay: 150ms; }
+  .access-controls > :nth-child(n+5) { animation-delay: 200ms; }
+  .access-filter, .access-group, .access-row { animation: rise .4s cubic-bezier(.16, 1, .3, 1) 120ms backwards; }
+  .access-save, .access-message, .access-read-only, [role='status'] { animation: rise .25s ease-out backwards; }
+  /* Plays each time a section is opened. */
+  .access-panel :deep(details[open] > :not(summary)) { animation: rise .25s ease-out backwards; }
+  .access-panel :deep(summary) { transition: background-color .2s ease, color .2s ease; }
+  .access-panel :deep(input:not([type='checkbox'])), .access-panel select {
+    transition: border-color .2s ease, box-shadow .2s ease;
+  }
+  .permission-action, .access-chip { transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
+  .permission-action:hover, .access-chip:hover {
+    transform: translateY(-1px); box-shadow: 0 4px 12px rgb(0 0 0 / .07);
+  }
+  .permission-status { transition: color .25s ease, background-color .25s ease; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 </style>

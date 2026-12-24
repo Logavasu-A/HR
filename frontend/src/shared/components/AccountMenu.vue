@@ -149,4 +149,35 @@ onUnmounted(() => document.removeEventListener('pointerdown', onPointerDown))
   }
   .account-mobile-name > span { color: var(--muted); font-size: var(--platform-caption-size); }
 }
+
+/* Popup styling, matching the row actions menu. */
+.account-options, .account-with-avatar .account-options {
+  inline-size: 15.5rem;
+  padding: 8px;
+  border-color: var(--border-strong);
+  border-block-start: 3px solid var(--gold);
+  border-radius: 14px;
+  background: linear-gradient(165deg, var(--card-bg) 55%, color-mix(in srgb, var(--gold) 10%, var(--card-bg)));
+  box-shadow: 0 22px 44px -16px rgb(3 26 23 / 42%), 0 4px 12px rgb(3 26 23 / 10%);
+}
+.account-action { gap: 11px; padding-inline: 7px 10px; border-radius: 10px; }
+.account-action svg {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 9px;
+  background: var(--primary-tint);
+  color: var(--primary);
+}
+.account-action:is(:hover, :focus-visible) { background: var(--primary-tint); }
+.account-action:is(:hover, :focus-visible) svg { background: var(--primary); color: var(--card-bg); }
+/* Sign out reads as the leaving action. */
+button.account-action { margin-block-start: 6px; color: var(--danger); }
+button.account-action svg { background: var(--danger-tint); color: var(--danger); }
+button.account-action:is(:hover, :focus-visible) { background: var(--danger-tint); }
+button.account-action:is(:hover, :focus-visible) svg { background: var(--danger); color: var(--card-bg); }
+@media (prefers-reduced-motion: no-preference) {
+  .account-options { animation: menu-in .2s cubic-bezier(.16, 1, .3, 1); }
+  .account-action, .account-action svg { transition: background-color .18s ease, color .18s ease; }
+}
+@keyframes menu-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
 </style>

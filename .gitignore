@@ -52,5 +52,18 @@ pgpass.conf
 *.sql.gz
 *.sql.zst
 
+# Process ids and temporary files
+*.pid
+*.tmp
+
+# Editor and operating system files
+.vscode/
+.idea/
+*.iml
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
 # Local assistant settings
 .claude/

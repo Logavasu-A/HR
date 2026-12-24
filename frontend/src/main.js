@@ -3,6 +3,7 @@ import App from './App.vue'
 import router from './router'
 import './style.css'
 import './styles/table-theme.css'
+import './styles/polish.css'
 
 const app = createApp(App).use(router)
 

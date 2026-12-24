@@ -18,7 +18,8 @@ export default [
     ],
     actions: [
       ...approveReject('/expense/claims', 'expense:approve'),
-      { label: 'Mark paid', path: (r) => `/expense/claims/${r.id}/pay`, show: (r) => r.status === 'APPROVED', perm: 'expense:approve' },
+      { label: 'Mark paid', path: (r) => `/expense/claims/${r.id}/pay`, show: (r) => r.status === 'APPROVED', perm: 'expense:approve',
+        confirm: 'Mark this claim as paid? This records that the money has been paid to the employee.' },
     ],
   },
   {
@@ -37,9 +38,12 @@ export default [
       { key: 'purpose', label: 'Purpose', type: 'text' },
     ],
     actions: [
-      { label: 'Approve', path: (r) => `/expense/advances/${r.id}/approve`, show: (r) => r.status === 'PENDING', perm: 'expense:approve' },
-      { label: 'Reject', path: (r) => `/expense/advances/${r.id}/reject`, show: (r) => r.status === 'PENDING', perm: 'expense:approve', danger: true },
-      { label: 'Mark paid', path: (r) => `/expense/advances/${r.id}/pay`, show: (r) => r.status === 'APPROVED', perm: 'expense:approve' },
+      { label: 'Approve', path: (r) => `/expense/advances/${r.id}/approve`, show: (r) => r.status === 'PENDING', perm: 'expense:approve',
+        confirm: 'Approve this advance? It can then be marked as paid.' },
+      { label: 'Reject', path: (r) => `/expense/advances/${r.id}/reject`, show: (r) => r.status === 'PENDING', perm: 'expense:approve', danger: true,
+        confirm: 'Reject this advance? The employee will not be paid this amount.' },
+      { label: 'Mark paid', path: (r) => `/expense/advances/${r.id}/pay`, show: (r) => r.status === 'APPROVED', perm: 'expense:approve',
+        confirm: 'Mark this advance as paid? This records that the money has been paid to the employee.' },
     ],
   },
   {

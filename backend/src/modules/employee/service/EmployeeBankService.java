@@ -41,7 +41,7 @@ public class EmployeeBankService {
             throw ApiException.forbidden("Employee banking read permission is required.");
         }
         Details details = jdbc.query("""
-                select bank_name, bank_account_no from employee where tenant_id = ? and id = ?
+                select bank_name, bank_account_no from employee where tenant_id = ? and id = ? and deleted_at is null
                 """, (rs, row) -> new Details(rs.getString(1), rs.getString(2)), CurrentUser.tenantId(), id)
                 .stream().findFirst().orElseThrow(() -> ApiException.notFound("Employee not found"));
         audit.save(AuditLog.of(CurrentUser.usernameOrSystem(), "READ_BANK_DETAILS", "GET", path, 200, ip));

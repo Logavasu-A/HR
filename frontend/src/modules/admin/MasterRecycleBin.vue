@@ -10,6 +10,7 @@ import PaginationBar from '@/shared/components/PaginationBar.vue'
 const types = {
   BRANCH: 'Branches', DEPARTMENT: 'Departments', DESIGNATION: 'Designations',
   SHIFT: 'Shift types', LEAVE_TYPE: 'Leave types', EXPENSE_TYPE: 'Expense types',
+  EMPLOYEE: 'Employees', USER: 'Users',
 }
 const kind = ref('')
 const size = ref(20)
@@ -38,8 +39,10 @@ async function load(page = 0) {
 
 function restore(row) {
   confirmAction({
-    title: 'Restore master record?',
-    message: row.name + ' will return to ' + row.module + '.',
+    title: 'Restore record?',
+    message: row.name + ' will return to ' + row.module + '.'
+      + (row.kind === 'EMPLOYEE' ? ' Their login stays switched off until you turn it on under Users.' : '')
+      + (row.kind === 'USER' ? ' The login stays switched off until you turn it on under Users.' : ''),
     confirmLabel: 'Restore', success: 'Record restored.',
   }, async () => {
     await api.post(`/recycle-bin/${row.kind}/${row.id}/restore`)
@@ -56,25 +59,25 @@ onMounted(() => load())
   <section aria-labelledby="recycle-title">
     <header class="page-head"><h1 id="recycle-title">Recycle Bin</h1></header>
     <div class="card pad toolbar">
-      <label class="field">Master type
+      <label class="field">Record type
         <select v-model="kind" :disabled="loading" @change="load()">
-          <option value="">All master types</option>
+          <option value="">All record types</option>
           <option v-for="(label, key) in types" :key="key" :value="key">{{ label }}</option>
         </select>
       </label>
     </div>
     <p v-if="error" class="alert" role="alert">{{ error }} <button type="button" class="btn small" @click="load(results.page)">Retry</button></p>
     <div class="table-card" :aria-busy="loading">
-      <div class="table-wrapper" tabindex="0" role="region" aria-label="Recycled master records">
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Recycled records">
         <table class="data-table responsive-table data-table--records">
           <thead><tr>
-            <th scope="col">Record</th><th scope="col">Master type</th><th scope="col">Code</th>
+            <th scope="col">Record</th><th scope="col">Record type</th><th scope="col">Code</th>
             <th scope="col">Deleted by</th><th scope="col">Deleted at</th><th scope="col" class="actions-col">Actions</th>
           </tr></thead>
           <tbody>
             <tr v-for="row in results.content" :key="row.kind + ':' + row.id">
               <td data-label="Record"><span class="table-cell-value">{{ row.name }}</span></td>
-              <td data-label="Master type"><span class="table-cell-value">{{ row.module }}</span></td>
+              <td data-label="Record type"><span class="table-cell-value">{{ row.module }}</span></td>
               <td data-label="Code"><span class="table-cell-value">{{ row.code || '—' }}</span></td>
               <td data-label="Deleted by"><span class="table-cell-value">{{ row.deletedBy }}</span></td>
               <td data-label="Deleted at"><time class="table-cell-value" :datetime="row.deletedAt">{{ displayTime(row.deletedAt) }}</time></td>
@@ -95,7 +98,7 @@ onMounted(() => load())
     </div>
     <AppDialog v-if="selected" :title="selected.name" @dismiss="selected = null">
       <dl class="recycle-details">
-        <dt>Master type</dt><dd>{{ selected.module }}</dd>
+        <dt>Record type</dt><dd>{{ selected.module }}</dd>
         <dt>Record ID</dt><dd>{{ selected.id }}</dd>
         <dt>Code</dt><dd>{{ selected.code || '—' }}</dd>
         <dt>Deleted by</dt><dd>{{ selected.deletedBy }}</dd>

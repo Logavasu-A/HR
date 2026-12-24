@@ -116,12 +116,12 @@ sequenceDiagram
 | **Backend Language** | Java | **Java 21 (LTS)** |
 | **Framework** | Spring Boot | **v3.5.6** (Web, Security, Data JPA, Validation, Mail) |
 | **Database Engine** | PostgreSQL | **PostgreSQL 18.7** with Row-Level Security (RLS) |
-| **Database Migrations** | Flyway | Versioned migrations in `backend/src/resources/db/migration/` (`V1`–`V15`) |
+| **Database Migrations** | Flyway | Versioned migrations in `backend/src/resources/db/migration/` (`V1`–`V17`) |
 | **Security & Auth** | JJWT & Spring Security | **Dual HMAC-SHA256 JWTs**, BCrypt password hashing |
 | **Frontend Framework** | Vue 3 | **v3.5.13** (Composition API, `<script setup>`) |
 | **Bundler & Tooling** | Vite | **v6.4.6** |
 | **Routing & Client** | Vue Router & Axios | **Vue Router 4.5**, Axios 1.7 |
-| **Charts & Styling** | Chart.js & Design System | **Chart.js 4.4**, Custom Obsidian & Alabaster Design System |
+| **Charts & Styling** | Chart.js & Design System | **Chart.js 4.4**, Custom green and gold design system |
 
 ---
 
@@ -152,6 +152,8 @@ Run the scripts in [backend/sql](backend/sql) with `psql` as a local database ad
 | 5 | [Index workflow queries](backend/sql/index-local-workflow-queries.sql) | V13 advance, platform activity, and access-review indexes, plus the local financial session lookup index. Safe to rerun. |
 | 6 | [Uppercase company codes](backend/sql/uppercase-local-company-codes.sql) | V14 converts existing company codes to uppercase and enforces uppercase storage. Sign-in accepts either case. Run once. |
 | 7 | [Enable the master Recycle Bin](backend/sql/enable-local-master-recycle-bin.sql) | V15 adds reversible deletion and database-enforced dependency checks for six master tables. Run once. |
+| 8 | [Enable employee soft delete](backend/sql/enable-local-employee-soft-delete.sql) | V16 moves deleted employees to the Recycle Bin and blocks new records for them. Run once. |
+| 9 | [Enable user soft delete](backend/sql/enable-local-user-soft-delete.sql) | V17 moves deleted logins to the Recycle Bin and keeps them switched off. Run once. |
 
 For example, run the latest indexing script from the repository root.
 
@@ -163,7 +165,10 @@ The two indexing scripts refresh planner statistics. They run separately from Fl
 
 ### Company access management
 
-**Administration → Recycle Bin** lists deleted master records with their original ID, deletion actor, and time. The account needs the explicit `recycle-bin:read` permission to see it and `recycle-bin:restore` to restore a record. Provision those permissions on the designated recovery role through the database administrator before delegating them through Access management. Wildcards and **Allow entire module** grant neither permission. See the [database handover guide](docs/database.md#master-recycle-bin) for the pilot scope and dependency rules.
+**Administration → Recycle Bin** lists deleted master records, employees, and users with their original ID, deletion actor, and time. The account needs the explicit `recycle-bin:read` permission to see it and `recycle-bin:restore` to restore a record. Provision those permissions on the designated recovery role through the database administrator before delegating them through Access management. Wildcards and **Allow entire module** grant neither permission. See the [database handover guide](docs/database.md#master-recycle-bin) for the master dependency rules.
+
+- **Deleting an employee** keeps their history and reserves their employee code. It disables their login and ends their sessions. You cannot delete your own record or someone who still has people reporting to them. Run any final payroll first.
+- **Deleting a user** switches the login off and reserves the username. A restored user stays switched off until an administrator activates them.
 
 Master Data uses the underlying page or module permissions. An explicit Master Data grant creates an additional allowlist. For example, a role with only `master-data:read` can view the masters its other permissions expose, while Master Data writes are blocked. An explicit Deny blocks the corresponding action.
 
@@ -171,13 +176,17 @@ Company users need `reports:print` for ordinary report previews or `reports:payr
 
 Open **Administration → Access management** from a company workspace. Role permissions are the default. A user-specific Deny takes priority, then Allow, then the role default. The backend resolves access for each authenticated request. Existing `:write` grants remain compatible with Create, Edit, and Delete. The role editor allows conversion to individual grants.
 
-**Role permissions** and **User access** use a collapsible tree that follows the workspace navigation. For example, **Core HR → Organization → Departments** shows View, Create, Edit, and Delete. **Overview → Dashboard** shows View. To create a limited role, select the intended page actions and leave the corresponding **Whole module** actions clear. Existing module grants still apply to their pages. Grant View on records needed in form dropdowns, such as Departments and Branches for an employee editor.
+**Role permissions** and **User access** follow the workspace navigation. For example, **Core HR → Organization → Departments** shows View, Create, Edit, and Delete. **Overview → Dashboard** shows View. To create a limited role, select the intended page actions and leave the corresponding **Whole module** actions clear. Existing module grants still apply to their pages. Grant View on records needed in form dropdowns, such as Departments and Branches for an employee editor.
 
 1. In **User access**, select a company user. Use **Workspace page preview** to see which pages their access exposes.
 2. Set individual actions to **Inherit role**, **Allow**, or **Deny**. Page denials override inherited module grants. A module-level Deny blocks that action across the module. **Allow entire module** stages module-wide grants and keeps page-specific denials in effect.
 3. Enter a reason and, if needed, an expiry for the overrides. Click **Review access changes**, check the selected actions, then click **Submit access changes**.
 
 The assigned record scope still applies. Supported scopes include department, branch, direct reports, and self. Sensitive grants and role assignments enter **Access review**, where a different administrator must approve them. Reviewers need the applicable company administration access and the explicit `sensitive:approve` permission. Company access and platform roles are managed separately.
+
+### Sign-in protection and confirmations
+
+Five wrong passwords lock sign-in for that account for five minutes. Actions that are hard to undo, such as approving, marking as paid, revoking a delegation, completing a checklist, checking out, deleting, and signing out, first say what will happen and ask for confirmation.
 
 ### Onboarding and company workflows
 
@@ -198,7 +207,7 @@ Search respects company, branch, and employee access. Attendance search stays wi
 | Priority | Area | Current status | Remaining work and impact |
 | :--- | :--- | :--- | :--- |
 | P1 | Access management | Page actions are available for Core HR, Attendance, Leave, Payroll, Recruitment, Expenses, and Performance. Administration, standalone reports, and other workflow pages use their existing permissions. | Extend page-level grants to administrative workflows as needed. |
-| P2 | Recycle Bin | View and single-record restore are available for six masters. | Consider bulk restore and richer filters after deciding how conflicts and partial failures should be reported. |
+| P2 | Recycle Bin | View and single-record restore are available for six masters, employees, and users. | Consider bulk restore and richer filters after deciding how conflicts and partial failures should be reported. |
 | P2 | Reports | Built-in reports support filtered printing. Company branding currently uses the HRMS logo. | Add saved filters and company branding when there are concrete report owners and layouts to support. |
 | P3 | Reporting and workflows | The code provides fixed reports and approval workflows. | Evaluate a report builder, configurable dashboards, and workflow automation against specific operational needs. |
 - **Workflows → Employee lifecycle** tracks documents, assets, access, and exit clearance as checklist tasks. Completing offboarding requires all tasks to be done and an authorized administrator. It marks the employee as Left, disables linked logins, and revokes their sessions.
@@ -212,31 +221,31 @@ Search respects company, branch, and employee access. Attendance search stays wi
 6. **`platform_audit_event`**: Platform security audit log (`id`, `actor`, `action`, `tenant_id`, `request_path`, `http_status`).
 
 ### Identity & Administration
-7. **`company_user`**: Company users (`id`, `tenant_id`, `username`, `email`, `password_hash`, `role_id`, `employee_id`, `active`).
+7. **`company_user`**: Company users (`id`, `tenant_id`, `username`, `email`, `password_hash`, `role_id`, `employee_id`, `active`, `deleted_at`, `deleted_by`).
 8. **`role`**: Authorization roles (`id`, `tenant_id`, `name`, `description`).
-9. **`role_permission`**: Permission tuples (`id`, `tenant_id`, `role_id`, `permission`).
-10. **`audit_log`**: Workspace transactional audit log (`id`, `tenant_id`, `actor`, `action`, `method`, `path`, `status`).
-11. **`notification`**: User notification queue (`id`, `tenant_id`, `user_id`, `title`, `body`, `read`).
+9. **`role_permission`**: Permission tuples (`tenant_id`, `role_id`, `permission`).
+10. **`audit_log`**: Workspace transactional audit log (`id`, `tenant_id`, `username`, `action`, `method`, `path`, `status`).
+11. **`notification`**: User notification queue (`id`, `tenant_id`, `user_id`, `title`, `message`, `is_read`).
 
 ### Core HR & Hierarchy
-12. **`branch`**: Physical branches (`id`, `tenant_id`, `name`, `code`, `address`, `city`, `country`).
-13. **`department`**: Departments with parent hierarchy (`id`, `tenant_id`, `name`, `code`, `parent_department_id`).
+12. **`branch`**: Physical branches (`id`, `tenant_id`, `name`, `description`).
+13. **`department`**: Departments (`id`, `tenant_id`, `name`, `description`).
 14. **`designation`**: Position titles (`id`, `tenant_id`, `name`, `description`).
-15. **`employee`**: Comprehensive employee profiles (`id`, `tenant_id`, `employee_code`, `first_name`, `last_name`, `email`, `phone`, `date_of_joining`, `employment_status`, `department_id`, `designation_id`, `branch_id`, `reports_to_id`, `bank_name`, `bank_account_no`, `bank_routing_no`).
+15. **`employee`**: Comprehensive employee profiles (`id`, `tenant_id`, `employee_code`, `first_name`, `last_name`, `email`, `phone`, `date_of_joining`, `status`, `department_id`, `designation_id`, `branch_id`, `reports_to_id`, `holiday_list_id`, `bank_name`, `bank_account_no`, `deleted_at`, `deleted_by`).
 
 ### Attendance, Shifts & Leaves
-16. **`shift_type`**: Shift hours and grace period parameters (`id`, `tenant_id`, `name`, `start_time`, `end_time`, `grace_period_mins`).
-17. **`attendance`**: Daily check-in/out logs (`id`, `tenant_id`, `employee_id`, `attendance_date`, `check_in`, `check_out`, `status`, `worked_hours`).
-18. **`leave_type`**: Leave categories (`id`, `tenant_id`, `name`, `is_paid`, `max_days_per_year`).
-19. **`leave_allocation`**: Annual quotas (`id`, `tenant_id`, `employee_id`, `leave_type_id`, `year`, `total_leaves`, `used_leaves`).
-20. **`leave_application`**: Leave bookings and approval status (`id`, `tenant_id`, `employee_id`, `leave_type_id`, `start_date`, `end_date`, `status`, `approver_id`).
+16. **`shift_type`**: Shift hours and grace period parameters (`id`, `tenant_id`, `name`, `start_time`, `end_time`, `grace_minutes`).
+17. **`attendance`**: Daily check-in/out logs (`id`, `tenant_id`, `employee_id`, `attendance_date`, `in_time`, `out_time`, `status`, `working_hours`, `shift_id`).
+18. **`leave_type`**: Leave categories (`id`, `tenant_id`, `name`, `unpaid`, `max_days_per_year`, `carry_forward`, `allow_negative`).
+19. **`leave_allocation`**: Annual quotas (`id`, `tenant_id`, `employee_id`, `leave_type_id`, `from_date`, `to_date`, `days`).
+20. **`leave_application`**: Leave bookings and approval status (`id`, `tenant_id`, `employee_id`, `leave_type_id`, `from_date`, `to_date`, `status`, `decided_by`).
 21. **`holiday_list`** & 22. **`holiday`**: Statutory and company holiday calendars.
 
 ### Payroll & Compensation
-23. **`salary_component`**: Allowance and deduction definitions (`id`, `tenant_id`, `name`, `type`, `is_taxable`).
+23. **`salary_component`**: Allowance and deduction definitions (`id`, `tenant_id`, `name`, `abbr`, `type`, `depends_on_payment_days`).
 24. **`salary_structure`** & 25. **`salary_structure_line`**: Component formulas and salary templates.
-26. **`salary_assignment`**: Employee base salary contracts (`id`, `tenant_id`, `employee_id`, `salary_structure_id`, `base_salary`, `effective_from`).
-27. **`payroll_run`**: Batch monthly runs (`id`, `tenant_id`, `period_year`, `period_month`, `status`, `total_gross`, `total_deductions`, `total_net`).
+26. **`salary_assignment`**: Employee base salary contracts (`id`, `tenant_id`, `employee_id`, `structure_id`, `base_amount`, `from_date`).
+27. **`payroll_run`**: Batch monthly runs (`id`, `tenant_id`, `period_year`, `period_month`, `status`, `slip_count`, `total_net`).
 28. **`salary_slip`** & 29. **`salary_slip_line`**: Itemized pay stubs published to employees.
 
 ### Recruitment, Expenses & Performance
@@ -287,13 +296,13 @@ hr/
 │       │   └── tenancy/                       # TenantDatabaseScope, CompanyTenancy
 │       └── resources/
 │           ├── application.yml                # Default Spring configuration
-│           └── db/migration/                  # Flyway SQL migrations (V1 to V15)
+│           └── db/migration/                  # Flyway SQL migrations (V1 to V17)
 │
 └── frontend/
     ├── package.json                           # Dependencies (Vue 3, Vite, Axios, Chart.js)
     ├── vite.config.js                         # Vite dev & proxy config
     ├── index.html                             # Single Page Application entry
-    ├── public/                                # Static branding (logo.jpg)
+    ├── public/                                # Logos and icon (SVG)
     └── src/
         ├── App.vue                            # Root router view
         ├── style.css                          # Design system variables & utilities
@@ -313,7 +322,7 @@ hr/
 * **Node.js:** Node.js 20 or later with npm 10 or later
 * **Database:** PostgreSQL 18 running on port `5432` with the local master database `hrms`
 
-For a new database, follow the [fresh isolated setup](docs/database.md#fresh-isolated-setup). It installs the versioned V15 baseline and sets up the first Super Admin with credentials supplied by the installer.
+For a new database, follow the [fresh isolated setup](docs/database.md#fresh-isolated-setup). It installs the versioned V15 baseline and sets up the first Super Admin with credentials supplied by the installer. Then run steps 8 and 9 above.
 
 ### Credentials Reference
 

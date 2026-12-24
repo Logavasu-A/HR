@@ -1,7 +1,10 @@
 <script setup>
-import { computed, ref, useId } from 'vue'
+import { computed, defineAsyncComponent, ref, useId } from 'vue'
 import { refLabel } from '@/shared/utils'
 import DatePicker from './DatePicker.vue'
+
+// Loaded on demand: it reads the module list, which itself uses this component.
+const RolePermissionPicker = defineAsyncComponent(() => import('@/modules/admin/RolePermissionPicker.vue'))
 
 const props = defineProps({
   field: { type: Object, required: true },
@@ -78,6 +81,9 @@ function toggle(option) {
   <DatePicker v-else-if="field.type === 'date' || field.type === 'datetime'" :model-value="modelValue"
     :type="field.type === 'datetime' ? 'datetime-local' : 'date'" :required="field.required"
     :min="minDate" @update:model-value="set" />
+
+  <RolePermissionPicker v-else-if="field.type === 'multicheck' && field.hierarchy"
+    :model-value="modelValue" :catalog="options" @update:model-value="set" />
 
   <div v-else-if="field.type === 'multicheck'" class="checks">
     <template v-for="o in options" :key="o">

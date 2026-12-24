@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import PageBackButton from '@/shared/components/PageBackButton.vue'
+import { levelTilt, tilt } from '@/modules/auth/tilt'
 
 const router = useRouter()
 const username = ref('')
@@ -71,103 +71,73 @@ async function signIn() {
 </script>
 
 <template>
-  <main class="login platform-login">
-    <aside class="side" aria-labelledby="platform-intro">
-      <img src="/hrms-logo-v3.svg" alt="HRMS" class="brand-logo" width="270" height="72" />
-      <div class="side-body">
-        <h1 id="platform-intro">Platform console</h1>
-        <ul class="posture">
-          <li>Company access is recorded in the audit log</li>
-          <li>Workspace access expires automatically</li>
-        </ul>
-      </div>
-    </aside>
+  <main class="company-sign-in" @pointermove="tilt" @pointerleave="levelTilt">
+    <div class="floor" aria-hidden="true"></div>
 
-    <section class="panel" aria-labelledby="platform-sign-in">
-      <form class="card" :aria-busy="loading" @submit.prevent="signIn">
-        <PageBackButton class="auth-page-back" public-page fallback="/login" :disabled="loading" />
-        <h2 id="platform-sign-in">Super Admin sign-in</h2>
-        <label for="owner-username">Username</label>
-        <input id="owner-username" v-model.trim="username" type="text" autocomplete="username"
-          autocapitalize="none" spellcheck="false" maxlength="80" :disabled="loading" required />
+    <div class="scene">
+      <section class="sign-in-content" aria-labelledby="platform-sign-in-title">
+        <img class="company-logo" src="/hrms-icon.svg?v=3" alt="HRMS Human Resources" width="96" height="96" />
 
-        <label for="owner-password">Password</label>
-        <div class="pw">
-          <input id="owner-password" v-model="password" :type="showPassword ? 'text' : 'password'"
-            autocomplete="current-password" maxlength="72" :disabled="loading" required
-            @keydown="checkCapsLock" @keyup="checkCapsLock" @blur="capsOn = false" />
-          <button type="button" class="eye" :aria-pressed="showPassword" :disabled="loading"
-            :aria-label="showPassword ? 'Hide password' : 'Show password'" @click="showPassword = !showPassword">
-            {{ showPassword ? 'Hide' : 'Show' }}
-          </button>
+        <div class="sign-in-card">
+          <nav class="sign-in-switch" aria-label="Sign-in type">
+            <router-link to="/login">Company</router-link>
+            <router-link to="/platform/login" aria-current="page">Platform</router-link>
+          </nav>
+          <h1 id="platform-sign-in-title">Sign in</h1>
+
+          <form class="auth-form" :aria-busy="loading" @submit.prevent="signIn">
+            <p v-if="error" class="alert" role="alert">{{ error }}</p>
+            <div class="sign-in-fields">
+              <div class="field">
+                <label for="owner-username">Username</label>
+                <div class="input-icon-wrap">
+                <span class="input-icon">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 21a8 8 0 0 1 16 0" />
+                  </svg>
+                </span>
+                  <input id="owner-username" v-model.trim="username" type="text" autocomplete="username"
+                    autocapitalize="none" spellcheck="false" maxlength="80" :disabled="loading" required />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="owner-password">Password</label>
+                <div class="input-icon-wrap has-trailing">
+                <span class="input-icon">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="5" y="11" width="14" height="9" rx="2" />
+                    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                  </svg>
+                </span>
+                  <input id="owner-password" v-model="password" :type="showPassword ? 'text' : 'password'"
+                    autocomplete="current-password" maxlength="72" :disabled="loading" required
+                    @keydown="checkCapsLock" @keyup="checkCapsLock" @blur="capsOn = false" />
+                  <button type="button" class="password-toggle" :aria-pressed="showPassword" :disabled="loading"
+                    :aria-label="showPassword ? 'Hide password' : 'Show password'" @click="showPassword = !showPassword">
+                    {{ showPassword ? 'Hide' : 'Show' }}
+                  </button>
+                </div>
+                <small v-if="capsOn" class="caps-warning" role="status">Caps Lock is on.</small>
+              </div>
+            </div>
+
+            <div class="sign-in-options">
+              <label class="remember-login">
+                <input v-model="remember" type="checkbox" :disabled="loading" />
+                Remember my username
+              </label>
+            </div>
+
+            <button type="submit" class="btn primary sign-in-submit" :disabled="loading">
+              {{ loading ? 'Signing in…' : 'Sign in' }}
+            </button>
+          </form>
         </div>
-        <p v-if="capsOn" class="hint warn" role="status">Caps Lock is on.</p>
-
-        <label class="check"><input v-model="remember" type="checkbox" :disabled="loading" />
-          <span>Remember my username on this device</span>
-        </label>
-        <p v-if="error" class="error" role="alert">{{ error }}</p>
-        <button class="primary" type="submit" :disabled="loading || !username || !password">
-          <span v-if="loading" class="spin" aria-hidden="true"></span>
-          {{ loading ? 'Signing in…' : 'Sign in' }}
-        </button>
-        <router-link class="link" to="/login">Company sign-in</router-link>
-      </form>
-    </section>
+      </section>
+    </div>
   </main>
 </template>
-<style scoped>
-.login {
-  min-height: 100dvh;
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  color: var(--platform-text);
-  background: var(--platform-background);
-}
-.side {
-  background: var(--ink); border-block-start: 3px solid var(--ink-accent);
-  color: var(--panel); padding: clamp(var(--space-24), 5vw, var(--space-48)); display: flex; flex-direction: column;
-}
-.side-body { margin: auto 0; max-width: 380px; }
-h1 { color: var(--card-bg); font-size: 34px; line-height: 1.15; font-weight: 500; margin: 0 0 12px; }
-.posture { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; color: var(--ink-text); }
-.posture li { padding-left: 22px; position: relative; line-height: 1.5; }
-.posture li::before { content: ''; position: absolute; left: 2px; top: 0.5em; width: 9px; height: 5px; border-left: 2px solid var(--ink-text); border-bottom: 2px solid var(--ink-text); transform: rotate(-45deg); }
 
-.panel { display: grid; place-items: center; padding: var(--space-32); }
-.card { width: 100%; max-width: 440px; background: var(--panel); border: 1px solid var(--platform-border); border-radius: var(--platform-radius); padding: var(--platform-card-padding); box-shadow: var(--shadow-card); }
-h2 { font-size: var(--platform-title-size); font-weight: 650; margin: 0 0 var(--space-8); }
-label { display: block; font-size: 14px; font-weight: 500; margin: 16px 0 6px; }
-input[type='text'], input[type='password'] {
-  width: 100%; box-sizing: border-box; height: var(--platform-control-large); padding: 0 var(--space-12); font: inherit; color: var(--platform-text);
-  border: 1px solid var(--input-border); border-radius: var(--platform-radius-small); background: var(--panel);
-}
-
-.pw { position: relative; }
-.pw input { padding-right: 64px; }
-.eye { position: absolute; right: var(--space-8); top: 50%; transform: translateY(-50%); min-width: var(--platform-control-small); height: var(--platform-control-small); padding: 0 var(--space-8); border: 0; background: transparent; color: var(--platform-accent); font: inherit; cursor: pointer; border-radius: var(--platform-radius-small); }
-.hint { margin: 8px 0 0; font-size: 13px; }
-.warn { color: var(--warn-text); }
-.check { display: flex; align-items: center; gap: 10px; font-weight: 400; margin: 18px 0 0; color: var(--muted); cursor: pointer; }
-.check input { width: 18px; height: 18px; accent-color: var(--platform-accent); }
-.error { margin: var(--space-16) 0 0; padding: var(--space-8) var(--space-12); border-radius: var(--platform-radius-small); background: var(--danger-tint); color: var(--bad-text); border-inline-start: 4px solid var(--bad-line); line-height: 1.45; }
-.primary {
-  width: 100%; height: var(--platform-control-large); margin-top: var(--space-24); border: 1px solid transparent; border-radius: var(--platform-radius-small); background: var(--primary); color: var(--card-bg); box-shadow: inset 0 1px color-mix(in srgb, var(--card-bg) 18%, transparent);
-  font: inherit; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-}
-.primary:hover:not(:disabled) { background: var(--platform-accent-hover); }
-.primary:active:not(:disabled) { background: var(--primary-press); }
-.primary:disabled { background: var(--disabled-bg); color: var(--disabled-text); border-color: var(--disabled-border); box-shadow: none; cursor: not-allowed; }
-.link { display: block; text-align: center; margin: var(--space-16) auto 0; border: 0; background: none; color: var(--platform-accent); font: inherit; cursor: pointer; text-decoration: underline; }
-.spin { width: 16px; height: 16px; border: 2px solid color-mix(in srgb, currentColor 50%, transparent); border-top-color: currentColor; border-radius: 50%; animation: spin 0.8s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.4s; } }
-@media (max-width: 860px) {
-  .login { grid-template-columns: 1fr; }
-  .side { padding: 24px; }
-  .side-body { margin: 24px 0 0; }
-  .posture { display: none; }
-  h1 { font-size: 26px; margin-bottom: 0; }
-  .panel { padding: var(--platform-content-gutter); }
-}
-</style>
+<style scoped src="../auth/signIn.css"></style>

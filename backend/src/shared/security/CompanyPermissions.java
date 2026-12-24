@@ -37,7 +37,10 @@ public final class CompanyPermissions {
     public static boolean addsSensitiveAccess(Set<String> before, Set<String> after) {
         return (CompanyRecordScope.of(before) != CompanyRecordScope.COMPANY
                 && CompanyRecordScope.of(after) == CompanyRecordScope.COMPANY)
-                || java.util.stream.Stream.concat(OPERATIONS.stream().filter(CompanyPermissions::sensitive), EXPLICIT.stream())
+                // payroll:approve is a role-only grant, so it is not listed in OPERATIONS.
+                || java.util.stream.Stream.of(OPERATIONS.stream().filter(CompanyPermissions::sensitive),
+                        EXPLICIT.stream(), java.util.stream.Stream.of("payroll:approve"))
+                .flatMap(java.util.function.Function.identity())
                 .anyMatch(permission -> held(after, permission) && !held(before, permission));
     }
 

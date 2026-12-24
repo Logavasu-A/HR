@@ -1,6 +1,6 @@
 export default [
   {
-    path: '/users', group: 'Administration', title: 'Users', perm: 'admin', endpoint: '/admin/users',
+    path: '/users', recyclable: true, group: 'Administration', title: 'Users', perm: 'admin', endpoint: '/admin/users',
     columns: [
       { key: 'username', label: 'Username' },
       { key: 'email', label: 'Email' },
@@ -28,11 +28,7 @@ export default [
       { key: 'name', label: 'Name', type: 'text', required: true },
       { key: 'description', label: 'Description', type: 'text' },
       {
-        key: 'permissions', label: 'Permissions', type: 'multicheck', endpoint: '/admin/permissions',
-        optionHelp: {
-          prefix: 'scope:',
-          text: 'Select at most one scope option. A scoped role uses the employee linked to the account.',
-        },
+        key: 'permissions', label: 'Permissions', type: 'multicheck', endpoint: '/admin/permissions', hierarchy: true,
       },
     ],
   },

@@ -28,7 +28,9 @@ public class MasterRecycleBin {
         DESIGNATION("designation", "Designations", "employees or job openings"),
         SHIFT("shift_type", "Shift types", "attendance records"),
         LEAVE_TYPE("leave_type", "Leave types", "leave applications or allocations"),
-        EXPENSE_TYPE("expense_type", "Expense types", "expense claim lines");
+        EXPENSE_TYPE("expense_type", "Expense types", "expense claim lines"),
+        EMPLOYEE("employee", "Employees", "other records"),
+        USER("company_user", "Users", "other records");
 
         private final String table;
         private final String label;
@@ -45,6 +47,15 @@ public class MasterRecycleBin {
                         String deletedBy, OffsetDateTime deletedAt) {}
 
     private final JdbcTemplate jdbc;
+
+    /** A deleted login is switched off and signed out before it goes to the Recycle Bin. */
+    @Transactional
+    public void recycleUser(long id) {
+        var tenant = CurrentUser.tenantId();
+        jdbc.update("update company_user set active = false where tenant_id = ? and id = ? and deleted_at is null", tenant, id);
+        jdbc.update("delete from company_session where tenant_id = ? and user_id = ?", tenant, id);
+        recycle(Kind.USER, id);
+    }
 
     @Transactional
     public void recycle(Kind kind, long id) {
@@ -66,7 +77,9 @@ public class MasterRecycleBin {
         var paging = PageResponse.pageable(page, size);
         var types = kind == null ? List.of(Kind.values()) : List.of(kind);
         String source = types.stream().map(type -> """
-                select '%s' as kind, id, name, to_jsonb(m)->>'code' as code, deleted_by, deleted_at
+                select '%s' as kind, id,
+                       coalesce(to_jsonb(m)->>'name', to_jsonb(m)->>'username', concat_ws(' ', to_jsonb(m)->>'first_name', to_jsonb(m)->>'last_name')) as name,
+                       coalesce(to_jsonb(m)->>'code', to_jsonb(m)->>'employee_code') as code, deleted_by, deleted_at
                 from %s m where tenant_id = ? and deleted_at is not null
                 """.formatted(type.name(), type.table)).collect(Collectors.joining(" union all "));
         var parameters = types.stream().map(type -> CurrentUser.tenantId()).toArray();

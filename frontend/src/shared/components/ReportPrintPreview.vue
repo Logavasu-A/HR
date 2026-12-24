@@ -39,7 +39,7 @@ function cell(row, column) {
   <AppDialog title="Print preview" printable @dismiss="$emit('close')">
     <article class="report-document">
       <header class="report-header">
-        <img src="/hrms-logo-v3.svg" alt="HRMS" width="135" height="36" />
+        <img src="/hrms-logo-v3.svg?v=2" alt="HRMS" width="135" height="36" />
         <div>
           <strong v-if="company">{{ company }}</strong>
           <h2>{{ report.title }}</h2>

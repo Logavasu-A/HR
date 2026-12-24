@@ -1,0 +1,251 @@
+.company-sign-in {
+  --sign-in-pine: #17403a;
+  --sign-in-input-border: #86938e;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 24px 16px;
+  background: radial-gradient(ellipse at 50% 30%, #1c5448, #0d2b26 55%, #061714);
+}
+
+/* A grid receding into the distance gives the page its depth. */
+.floor {
+  position: absolute;
+  inset: 55% -50% -20%;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, rgb(242 203 124 / 20%) 0 1px, transparent 1px 72px),
+    repeating-linear-gradient(0deg, rgb(242 203 124 / 20%) 0 1px, transparent 1px 72px);
+  transform: perspective(420px) rotateX(62deg);
+  transform-origin: top;
+  mask-image: linear-gradient(transparent, #000 60%);
+}
+
+.scene { position: relative; width: min(100%, 420px); perspective: 1300px; }
+.sign-in-content { display: grid; justify-items: center; gap: 22px; transform-style: preserve-3d; }
+.company-logo { display: block; width: 96px; height: 96px; transform: translateZ(50px); filter: drop-shadow(0 10px 14px rgb(0 0 0 / 45%)); }
+
+.sign-in-card {
+  display: grid;
+  gap: 18px;
+  width: 100%;
+  padding: 28px 32px 32px;
+  border-radius: 20px;
+  background: linear-gradient(165deg, #fff, #fbf8f1);
+  color: var(--ink);
+  /* Stacked shadows read as the thickness of the card, then its shadow on the floor. */
+  box-shadow: 0 1px 0 #e6dfce, 0 3px 0 #d6ccb2, 0 6px 0 var(--gold-strong), 0 45px 70px -20px rgb(0 0 0 / 65%);
+}
+.sign-in-card h1 { margin: 0; font-family: var(--font-title); font-size: 28px; font-weight: 600; color: var(--ink); }
+
+.sign-in-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #efe9dc;
+  box-shadow: inset 0 2px 5px rgb(16 48 43 / 14%);
+}
+.sign-in-switch a {
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  border-radius: 9px;
+  color: var(--text-2);
+  font-weight: 600;
+  text-decoration: none;
+}
+.sign-in-switch a:hover { color: var(--ink); }
+.sign-in-switch a[aria-current='page'] {
+  background: var(--card-bg);
+  color: var(--ink);
+  box-shadow: 0 2px 0 #d6ccb2, 0 4px 8px rgb(16 48 43 / 16%);
+}
+
+.auth-form,
+.sign-in-fields { display: grid; gap: 18px; }
+.auth-form .alert,
+.sign-in-fields .field { margin: 0; }
+.sign-in-fields .field { gap: 8px; }
+.sign-in-fields label { color: var(--ink); font-size: 14px; }
+.input-icon { left: 16px; }
+.input-icon svg { width: 20px; height: 20px; }
+.input-icon svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sign-in-fields input {
+  height: 46px;
+  padding-inline: 48px 16px;
+  border: 1px solid var(--sign-in-input-border);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: inset 0 2px 5px rgb(16 48 43 / 10%);
+  color: var(--ink);
+  font-size: 16px;
+}
+.sign-in-fields .has-trailing input { padding-inline-end: 76px; }
+.password-toggle {
+  position: absolute;
+  inset: 3px 4px auto auto;
+  height: 40px;
+  min-width: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sign-in-pine);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.password-toggle:hover { background: var(--row-hover); }
+.caps-warning { color: var(--warn-text); }
+
+.sign-in-options { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.remember-login { display: inline-flex; align-items: center; gap: 10px; }
+.remember-login input { width: 20px; height: 20px; margin: 0; accent-color: var(--sign-in-pine); }
+.password-help summary { color: var(--sign-in-pine); list-style: none; text-decoration: underline; cursor: pointer; }
+.password-help summary::-webkit-details-marker { display: none; }
+.password-help p { margin: 6px 0 0; color: var(--text-muted); font-size: 13px; }
+.btn.sign-in-submit {
+  min-height: 48px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #226154, #12372f);
+  box-shadow: 0 5px 0 #08201b, 0 14px 20px -8px rgb(8 32 27 / 55%);
+  font-size: 15px;
+  font-weight: 600;
+}
+.btn.sign-in-submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: linear-gradient(180deg, #2a7263, #17453b);
+  box-shadow: 0 6px 0 #08201b, 0 18px 24px -8px rgb(8 32 27 / 55%);
+}
+.btn.sign-in-submit:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 #08201b; }
+.btn.sign-in-submit:disabled { background: var(--disabled-bg); box-shadow: none; }
+.sign-in-card :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; box-shadow: 0 0 0 3px var(--focus-ring); }
+
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .sign-in-content {
+    transform: rotateY(calc(var(--tilt-x, 0) * 6deg)) rotateX(calc(var(--tilt-y, 0) * -5deg));
+    transition: transform .3s ease-out;
+  }
+  /* Hold the card flat while someone is typing. */
+  .sign-in-content:focus-within { transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene { animation: card-in .8s cubic-bezier(.16, 1, .3, 1) backwards; }
+}
+@keyframes card-in { from { opacity: 0; translate: 0 30px; scale: .95; } }
+
+@media (max-height: 700px) {
+  .company-sign-in { padding-block: 14px; }
+  .sign-in-content { gap: 12px; }
+  .company-logo { width: 72px; height: 72px; }
+  .sign-in-card { gap: 12px; padding: 18px 28px 22px; }
+  .sign-in-card h1 { font-size: 24px; }
+  .auth-form, .sign-in-fields { gap: 10px; }
+  .sign-in-fields .field { gap: 4px; }
+  .sign-in-fields input { height: 40px; }
+  .password-toggle { inset-block-start: 0; }
+  .btn.sign-in-submit { min-height: 44px; }
+}
+@media (max-width: 420px) {
+  .sign-in-card { padding-inline: 18px; }
+}
+@media (width < 1025px), (pointer: coarse) {
+  .sign-in-switch a, .password-toggle, .remember-login, .password-help summary {
+    min-block-size: var(--tap-target);
+  }
+  .sign-in-fields input { height: 48px; }
+  .password-help summary { display: flex; align-items: center; }
+}
+
+/* Background design: corner dot patterns, coloured glows and orbit rings behind the card. */
+.company-sign-in { isolation: isolate; }
+.company-sign-in::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 8% 14%, rgb(95 211 160 / 24%), transparent 26%),
+    radial-gradient(circle at 92% 82%, rgb(229 187 104 / 28%), transparent 28%),
+    radial-gradient(rgb(255 253 248 / 22%) 1.4px, transparent 1.6px) 0 0 / 26px 26px;
+  mask-image: radial-gradient(ellipse at center, transparent 24%, #000 78%);
+}
+.company-sign-in::after {
+  content: '';
+  position: absolute;
+  inline-size: 900px;
+  block-size: 900px;
+  inset: calc(50% - 450px) auto auto calc(50% - 450px);
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+  /* Two small "planets" ride on the outer and middle rings. */
+  background:
+    radial-gradient(circle at 14.6% 14.6%, var(--gold-on-dark) 0 7px, rgb(242 203 124 / 25%) 8px 15px, transparent 16px),
+    radial-gradient(circle at 74.7% 74.7%, #5fd3a0 0 5px, rgb(95 211 160 / 25%) 6px 12px, transparent 13px),
+    radial-gradient(circle closest-side,
+      transparent 69.7%, rgb(242 203 124 / 26%) 70% 70.2%, transparent 70.5%,
+      transparent 84.7%, rgb(255 253 248 / 12%) 85% 85.2%, transparent 85.5%,
+      transparent 99.4%, rgb(242 203 124 / 24%) 99.6% 99.8%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .company-sign-in::after { animation: orbit 60s linear infinite; }
+}
+@keyframes orbit { to { rotate: 1turn; } }
+
+/* A soft light that follows the pointer (uses the same --tilt values as the card). */
+.scene::before {
+  content: '';
+  position: absolute;
+  inline-size: 520px;
+  block-size: 520px;
+  inset: calc(50% - 260px) auto auto calc(50% - 260px);
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgb(242 203 124 / 26%), rgb(95 211 160 / 10%) 40%, transparent 68%);
+  opacity: 0;
+}
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .scene::before {
+    opacity: 1;
+    translate: calc(var(--tilt-x, 0) * 50vw) calc(var(--tilt-y, 0) * 50vh);
+    transition: translate .35s ease-out;
+  }
+}
+
+/* A gold light that travels around the edge of the card. */
+@property --beam {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+.sign-in-card { position: relative; }
+.sign-in-card::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  padding: 3px;
+  border-radius: 22px;
+  pointer-events: none;
+  background: conic-gradient(from var(--beam), transparent 0 68%, #f2cb7c 84%, #5fd3a0 92%, transparent);
+  /* Keep only the 3px ring, so the light never covers the form. */
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sign-in-card::before { animation: beam 5s linear infinite; }
+}
+@keyframes beam { to { --beam: 360deg; } }

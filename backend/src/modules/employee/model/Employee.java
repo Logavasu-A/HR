@@ -3,10 +3,12 @@ package modules.employee.model;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import shared.common.BaseEntity;
 import modules.leave.model.HolidayList;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -94,6 +96,15 @@ public class Employee extends BaseEntity {
     private HolidayList holidayList;
 
     private String address;
+
+    /** Set only by the Recycle Bin; a normal save never changes these. */
+    @JsonIgnore
+    @Column(insertable = false, updatable = false)
+    private OffsetDateTime deletedAt;
+
+    @JsonIgnore
+    @Column(insertable = false, updatable = false)
+    private String deletedBy;
 
     public String getFullName() {
         String first = firstName == null ? "" : firstName;

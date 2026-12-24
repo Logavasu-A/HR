@@ -128,7 +128,7 @@ public class AttendanceService {
         LocalDate start = ym.atDay(1);
         LocalDate end = ym.atEndOfMonth();
 
-        List<Employee> active = employees.findByStatus(Employee.Status.ACTIVE);
+        List<Employee> active = employees.findByStatusAndDeletedAtIsNull(Employee.Status.ACTIVE);
         Map<Long, Map<Integer, String>> byEmployee = new LinkedHashMap<>();
         for (Employee e : active) {
             byEmployee.put(e.getId(), new LinkedHashMap<>());

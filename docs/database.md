@@ -90,7 +90,12 @@ The installer loads the [data-free V15 isolation baseline](../backend/sql/isolat
 
 Start the [local backend and frontend](../README.md#step-by-step-execution) with the same runtime password and RLS key. Configure independent JWT signing secrets using `JWT_SECRET` and either `APP_PLATFORM_JWT_SECRET` or `app.platform.jwt-secret` in the ignored local settings file. Also set the HTTPS frontend origin using `APP_PLATFORM_PUBLIC_ORIGIN` or `app.platform.public-origin`. The local profile uses its separate loopback origin for local invitations. Sign in with the Super Admin credentials you supplied and create companies through onboarding. Company and employee records start empty.
 
-The local isolation profile runs with Flyway disabled. The baseline preserves an empty history table without claiming Flyway ran any migrations. Apply each later local upgrade after provisioning as directed by the maintenance documentation.
+The local isolation profile runs with Flyway disabled. The baseline preserves an empty history table without claiming Flyway ran any migrations. Apply each later local upgrade after provisioning. The application needs both of these before it can start.
+
+```powershell
+psql -X -h 127.0.0.1 -U postgres -d hrms -f backend/sql/enable-local-employee-soft-delete.sql
+psql -X -h 127.0.0.1 -U postgres -d hrms -f backend/sql/enable-local-user-soft-delete.sql
+```
 
 The fresh install was tested on PostgreSQL 18 with all core columns present and forced row-level security active on 41 core tables. The backend started, the new Super Admin signed in, and two companies completed invitation onboarding. An employee created in one company was visible only to that company. A direct database session using the application role also returned zero employees without a tenant context.
 
@@ -107,4 +112,6 @@ V15 leaves the master row and its identifier in place. A recycled row retains it
 | Leave type | Leave allocation and leave application |
 | Expense type | Expense claim line |
 
-Restore clears the deletion marker and keeps the original ID. The audit log preserves the actor, action, record ID, and time for successful recycling and restoration. This release supports View and Restore. Employee records, payroll records, and transactions retain their existing workflows.
+Restore clears the deletion marker and keeps the original ID. The audit log preserves the actor, action, record ID, and time for successful recycling and restoration. This release supports View and Restore. Payroll records and transactions retain their existing workflows.
+
+V16 and V17 add employees and users to the Recycle Bin. A deleted employee keeps their history, and database triggers refuse new records that point at them. A deleted user cannot be active.

@@ -2,7 +2,7 @@ import { opts, nameAndDescription } from '@/shared/modelHelpers'
 
 export default [
   {
-    path: '/employees', printable: true, group: 'Core HR', title: 'Employees', perm: 'core', endpoint: '/core/employees',
+    path: '/employees', printable: true, recyclable: true, group: 'Core HR', title: 'Employees', perm: 'core', endpoint: '/core/employees',
     columns: [
       { key: 'employeeCode', label: 'Code' },
       { key: 'fullName', label: 'Name' },
