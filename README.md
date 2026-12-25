@@ -269,6 +269,8 @@ hr/
 │   ├── mvn.cmd                                # Windows Maven wrapper
 │   ├── pom.xml                                # Spring Boot dependencies & build config
 │   ├── start-local-isolation.ps1              # Start the local backend
+│   ├── publish-backend.ps1                    # Run the backend automatically with Windows
+│   ├── deploy/iis/web.config                  # Optional IIS site for the backend and API docs
 │   ├── application-local.properties           # Git-ignored local application settings
 │   ├── .local/.gitkeep                         # Tracks the local settings directory only
 │   ├── sql/                                    # Local schema upgrades and index maintenance
@@ -331,6 +333,8 @@ For a new database, follow the [fresh isolated setup](docs/database.md#fresh-iso
 | **Super Admin Platform Console** | `http://localhost:5173/platform/login` | The configured platform username and password | Root Platform, Control Tower, Cross-Company Workspace access. |
 | **Standard Company Workspace** | `http://localhost:5173/login` | Company code and an active company account’s username or email and password | Primary Company Workspace (Employees, Attendance, Payroll, Leave, etc.). |
 
+Platform APIs accept platform sign-ins only. A company account cannot use them, whatever its role.
+
 ### Step-by-Step Execution
 
 #### 1. Start the Backend
@@ -357,6 +361,38 @@ npm ci
 npm run dev
 ```
 Open the frontend at `http://localhost:5173`. If port `5173` or `8081` is already in use, check whether HRMS is already running. Use the existing instance or stop it in its terminal before restarting.
+
+### API documentation (Swagger UI)
+
+Open [http://127.0.0.1:8081/docs](http://127.0.0.1:8081/docs) on the machine that runs the backend. The backend also prints this address in its console when it starts. The APIs are grouped into Company HR, Administration, Self-service, Authentication and Platform, with search and method filters.
+
+To call an API from the page, sign in with the matching `/login` operation, press **Authorize** and paste the token into `companyToken` or `platformToken`. For Admin View, also paste the workspace id into `adminViewWorkspace`. The browser remembers these values, so press **Logout** in that dialog on a shared computer.
+
+The page is controlled by `app.docs.enabled`. It is on in the `local-isolation` profile and off everywhere else. Set the `HRMS_API_DOCS` environment variable to `true` or `false` to change it; the `prod` profile keeps it off. The frontend IIS site forwards only `/api`; the optional [backend IIS site](#publish-the-backend) also publishes this page. Every API keeps its normal sign-in and permission checks.
+
+When you add an endpoint, give it an `@Operation(summary = ...)` (and a `@Tag` on a new controller). CRUD wording, security, error responses and examples are added by [backend/src/shared/openapi](backend/src/shared/openapi).
+
+### Publish the backend
+
+This uses the built-in Windows Task Scheduler, so the backend starts with the PC and needs no open terminal.
+
+1. From `backend`, build the jar:
+
+   ```powershell
+   .\mvn.cmd package -DskipTests
+   ```
+
+2. Stop any backend running in a terminal, then run this from `backend` in PowerShell opened with **Run as administrator**:
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\publish-backend.ps1
+   ```
+
+[`publish-backend.ps1`](backend/publish-backend.ps1) copies the jar to `C:\hrms`, writes the log to `C:\hrms\logs\hrms.log`, and keeps reading settings from `backend`, so do not move that folder. Repeat both steps after changing backend code.
+
+Keep the `local-isolation` profile on a published site: Admin View and database-level company separation depend on it.
+
+**Optional backend IIS site (Swagger page).** Add an IIS site with physical path `backend\deploy\iis` and its own port, for example `8001`. Its [`web.config`](backend/deploy/iis/web.config) forwards every request to `127.0.0.1:8081` and opens the API docs at the site root. It needs the proxy setting described below. Never point IIS at the `backend` folder itself, which holds the passwords. To call APIs from this page, add its addresses to `HRMS_SITE_ORIGIN`, separated by commas. Anyone who can reach this port can read the full API list, so open it in the firewall only if you intend that.
 
 ### Publish the frontend on IIS
 

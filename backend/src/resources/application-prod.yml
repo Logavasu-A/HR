@@ -20,3 +20,7 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+
+app:
+  docs:
+    enabled: false

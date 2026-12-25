@@ -1,5 +1,8 @@
 package modules.platform;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.UUID;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Platform · Admin View", description = "Open one company as the platform owner.")
 @RestController
 @Profile("local-isolation")
 @ConditionalOnProperty(name = "app.platform.admin-view.enabled", havingValue = "true")
@@ -31,14 +35,17 @@ public class OwnerWorkspaceController {
         this.workspaces = workspaces;
     }
 
+    @Schema(name = "WorkspaceSelection")
     public record Selection(@NotNull UUID companyId, UUID expectedWorkspaceId,
                             @NotBlank @Size(max = 300) String reason) {}
 
+    @Operation(summary = "Current Admin View workspace")
     @GetMapping
     public ResponseEntity<OwnerWorkspaces.Workspace> current(@AuthenticationPrincipal PlatformAuth.Owner owner) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(workspaces.current(owner));
     }
 
+    @Operation(summary = "Open a company workspace")
     @PutMapping
     public ResponseEntity<OwnerWorkspaces.Workspace> open(@AuthenticationPrincipal PlatformAuth.Owner owner,
                       @Valid @RequestBody Selection selection, HttpServletRequest request) {
@@ -49,6 +56,7 @@ public class OwnerWorkspaceController {
                 .header("X-Request-Id", event.id().toString()).body(workspace);
     }
 
+    @Operation(summary = "Close the workspace")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> close(@AuthenticationPrincipal PlatformAuth.Owner owner,
                                      @PathVariable UUID id, HttpServletRequest request) {

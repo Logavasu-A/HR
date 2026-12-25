@@ -1,5 +1,7 @@
 package modules.auth.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import shared.security.PasswordPolicy;
 
 import modules.auth.model.ChangePasswordRequest;
@@ -41,6 +43,7 @@ import shared.tenancy.TenantDatabaseScope;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+@Tag(name = "Auth · Company sign-in", description = "Company users: sign in, sign out and password.")
 @Slf4j
 @RestController
 @RequestMapping("/api/auth")
@@ -59,6 +62,7 @@ public class AuthController {
     private final LoginThrottle throttle;
     private volatile String unknownUserHash;
 
+    @Operation(summary = "Sign in and get a company token")
     @PostMapping("/login")
     public Map<String, Object> login(@RequestBody LoginRequest req, HttpServletRequest http) {
         String username = req.username() == null ? "" : req.username().trim();
@@ -170,11 +174,13 @@ public class AuthController {
         return new ApiException(HttpStatus.UNAUTHORIZED, "Invalid company code or sign-in credentials");
     }
 
+    @Operation(summary = "End the current session")
     @PostMapping("/logout")
     public void logout() {
         sessions.revoke(CurrentUser.get());
     }
 
+    @Operation(summary = "Current user, permissions and company")
     @GetMapping("/me")
     public Map<String, Object> me() {
         AppUser u = users.findById(CurrentUser.get().id())
@@ -188,6 +194,7 @@ public class AuthController {
         return info;
     }
 
+    @Operation(summary = "Change your own password")
     @PostMapping("/change-password")
     public void changePassword(@RequestBody ChangePasswordRequest req) {
         AppUser user = users.findById(CurrentUser.get().id())

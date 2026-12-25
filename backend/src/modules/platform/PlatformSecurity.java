@@ -1,20 +1,13 @@
 package modules.platform;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import modules.admin.model.AppUser;
-import modules.admin.repository.UserRepo;
 import modules.admin.interceptor.AuditCapture;
-import shared.security.CompanySessions;
-import shared.security.JwtService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -40,10 +33,7 @@ public class PlatformSecurity {
     @Order(1)
     SecurityFilterChain platformChain(HttpSecurity http, PlatformAuth auth,
                                       @Value("${app.tenancy.allow-additional-companies:false}") boolean companiesEnabled,
-                                      ObjectProvider<AuditCapture> captures,
-                                      ObjectProvider<JwtService> jwtProvider,
-                                      ObjectProvider<UserRepo> usersProvider,
-                                      ObjectProvider<CompanySessions> sessionsProvider)
+                                      ObjectProvider<AuditCapture> captures)
             throws Exception {
         if (!companiesEnabled) throw new IllegalStateException("Platform requires additional company access");
         var capture = captures.getIfAvailable();
@@ -65,27 +55,6 @@ public class PlatformSecurity {
                         if (header != null && header.startsWith("Bearer ")) {
                             String tokenStr = header.substring(7);
                             owner = auth.authenticate(tokenStr);
-                            if (owner == null) {
-                                var jwt = jwtProvider.getIfAvailable();
-                                var users = usersProvider.getIfAvailable();
-                                var sessions = sessionsProvider.getIfAvailable();
-                                if (jwt != null && users != null && sessions != null) {
-                                    var compToken = jwt.parseCompanyToken(tokenStr);
-                                    if (compToken != null && sessions.isActive(compToken)) {
-                                        AppUser user = users.findById(compToken.userId()).orElse(null);
-                                        if (user != null && user.getRole() != null && user.getRole().getPermissions() != null
-                                                && (user.getRole().getPermissions().contains("*") || "Super Admin".equalsIgnoreCase(user.getRole().getName()))) {
-                                            owner = new PlatformAuth.Owner(
-                                                    UUID.nameUUIDFromBytes(("superadmin-" + user.getId()).getBytes(StandardCharsets.UTF_8)),
-                                                    user.getUsername(),
-                                                    compToken.sessionId(),
-                                                    Instant.now(),
-                                                    PlatformRole.GLOBAL_SUPER_ADMIN
-                                            );
-                                        }
-                                    }
-                                }
-                            }
                             if (owner != null) {
                                 var context = SecurityContextHolder.createEmptyContext();
                                 context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(owner, null, List.of()));

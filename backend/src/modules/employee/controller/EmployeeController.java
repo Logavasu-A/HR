@@ -1,5 +1,7 @@
 package modules.employee.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import modules.employee.model.Employee;
 import modules.employee.repository.EmployeeRepo;
 import modules.employee.service.EmployeeBankService;
@@ -24,6 +26,7 @@ import shared.common.CrudController;
 import shared.common.ApiException;
 import shared.common.PhoneNumbers;
 
+@Tag(name = "Core · Employees", description = "Employee records and protected banking details.")
 @RestController
 @RequestMapping("/api/core/employees")
 public class EmployeeController extends CrudController<Employee> {
@@ -64,12 +67,14 @@ public class EmployeeController extends CrudController<Employee> {
         service.recycle(existing.getId());
     }
 
+    @Operation(summary = "Read an employee's bank details")
     @GetMapping("/{id}/bank-details")
     public ResponseEntity<EmployeeBankService.Details> bankDetails(@PathVariable long id, HttpServletRequest request) {
         var details = banking.read(id, request.getRequestURI(), request.getRemoteAddr());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(details);
     }
 
+    @Operation(summary = "Update an employee's bank details")
     @PutMapping("/{id}/bank-details")
     public ResponseEntity<Void> updateBankDetails(@PathVariable long id,
                                                    @Valid @RequestBody EmployeeBankService.Details details,

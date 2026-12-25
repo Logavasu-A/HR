@@ -1,5 +1,8 @@
 package modules.admin.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
@@ -36,6 +39,7 @@ import shared.security.CurrentUser;
 import shared.security.PageAccess;
 import shared.tenancy.TenantDatabaseScope;
 
+@Tag(name = "Admin · Access Management", description = "Per-user overrides and reviewed role changes.")
 @RestController
 @RequestMapping("/api/admin")
 @ConditionalOnProperty(name = "app.access-management.enabled", havingValue = "true")
@@ -59,11 +63,14 @@ public class CompanyAccessController {
 
     public enum Effect { ALLOW, DENY, INHERIT }
 
+    @Schema(name = "PermissionOverride")
     public record Override(@NotBlank String permission, @NotNull Effect effect, OffsetDateTime expiresAt) {}
 
+    @Schema(name = "PermissionChanges")
     public record Changes(@NotBlank @Size(max = 300) String reason,
                           @NotEmpty @Size(max = 100) List<@Valid @NotNull Override> changes) {}
 
+    @Schema(name = "AccessDecision")
     public record Decision(@NotNull Boolean approved) {}
 
     public record RoleValues(@NotBlank @Size(max = 100) String name, @Size(max = 1000) String description,
@@ -72,6 +79,7 @@ public class CompanyAccessController {
     public record RoleChange(Long roleId, @Valid @NotNull RoleValues values, @Size(max = 300) String reason) {}
     public record RoleAssignment(@NotNull Long roleId, @NotBlank @Size(max = 300) String reason) {}
 
+    @Operation(summary = "Show a user's effective access")
     @GetMapping("/users/{id}/access")
     public Map<String, Object> userAccess(@PathVariable long id) {
         var actor = CurrentUser.get();
@@ -92,6 +100,7 @@ public class CompanyAccessController {
                 "explicitOperations", CompanyPermissions.EXPLICIT);
     }
 
+    @Operation(summary = "Access requests and active overrides")
     @GetMapping("/access")
     public Map<String, Object> history() {
         var actor = CurrentUser.get();
@@ -124,6 +133,7 @@ public class CompanyAccessController {
                 "actorRoleId", user(actor.id()).getRole().getId());
     }
 
+    @Operation(summary = "Create or change a role (sensitive grants wait for review)")
     @PostMapping("/access/roles")
     @Transactional
     public Map<String, Object> changeRole(@Valid @RequestBody RoleChange request) {
@@ -156,6 +166,7 @@ public class CompanyAccessController {
         return Map.of("pending", true);
     }
 
+    @Operation(summary = "Assign a role to a user")
     @PostMapping("/users/{id}/access/role")
     @Transactional
     public Map<String, Boolean> assignRole(@PathVariable long id, @Valid @RequestBody RoleAssignment request) {
@@ -180,6 +191,7 @@ public class CompanyAccessController {
         return Map.of("pending", pending);
     }
 
+    @Operation(summary = "Approve or reject a role request")
     @PostMapping("/access/roles/{id}/decision")
     @Transactional
     public void decideRole(@PathVariable long id, @Valid @RequestBody Decision request) {
@@ -244,6 +256,7 @@ public class CompanyAccessController {
                 encode(previous), encode(proposed), reason, actor.id(), actor.username(), pending ? "PENDING" : "APPLIED", pending);
     }
 
+    @Operation(summary = "Change a user's permission overrides")
     @PostMapping("/users/{id}/access")
     @Transactional
     public void change(@PathVariable long id, @Valid @RequestBody Changes request) {
@@ -278,6 +291,7 @@ public class CompanyAccessController {
         }
     }
 
+    @Operation(summary = "Approve or reject an override request")
     @PostMapping("/access/{id}/decision")
     @Transactional
     public void decide(@PathVariable long id, @Valid @RequestBody Decision request) {

@@ -14,6 +14,8 @@ spring:
     open-in-view: false
 
 app:
+  docs:
+    enabled: ${HRMS_API_DOCS:true}
   workflows:
     enabled: true
   access-management:

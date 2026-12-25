@@ -1,5 +1,7 @@
 package modules.recruitment.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import modules.recruitment.model.Interview;
 import modules.recruitment.model.JobApplicant;
 import modules.recruitment.model.JobOpening;
@@ -30,6 +32,7 @@ public class RecruitmentControllers {
     public record HireRequest(LocalDate dateOfJoining) {
     }
 
+    @Tag(name = "Recruitment · Job Openings", description = "Vacancies.")
     @RestController
     @RequestMapping("/api/recruitment/openings")
     public static class Openings extends CrudController<JobOpening> {
@@ -49,6 +52,7 @@ public class RecruitmentControllers {
         }
     }
 
+    @Tag(name = "Recruitment · Applicants", description = "Candidates and hiring.")
     @RestController
     @RequestMapping("/api/recruitment/applicants")
     public static class Applicants extends CrudController<JobApplicant> {
@@ -86,6 +90,7 @@ public class RecruitmentControllers {
         }
 
         /** Turns the applicant into an employee record and marks the applicant as hired. */
+        @Operation(summary = "Hire an applicant as an employee")
         @PostMapping("/{id}/hire")
         @Transactional
         public Employee hire(@PathVariable Long id, @RequestBody(required = false) HireRequest req) {
@@ -114,6 +119,7 @@ public class RecruitmentControllers {
         }
     }
 
+    @Tag(name = "Recruitment · Interviews", description = "Interview schedule and feedback.")
     @RestController
     @RequestMapping("/api/recruitment/interviews")
     public static class Interviews extends CrudController<Interview> {

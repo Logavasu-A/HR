@@ -1,5 +1,6 @@
 package modules.platform;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -35,6 +36,7 @@ public class CompanyOnboarding {
     private final TenantDatabaseScope tenantScope;
     private final SecureRandom random = new SecureRandom();
 
+    @Schema(name = "CompanyDetails")
     public record CompanyDetails(@NotBlank @Size(max = 160) String name,
                                  @Pattern(regexp = "[A-Z0-9][A-Z0-9-]{1,39}") String code,
                                  @NotBlank @Email @Size(max = 254) String contactEmail,

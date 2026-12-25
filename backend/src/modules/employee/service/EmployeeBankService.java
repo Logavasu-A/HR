@@ -1,5 +1,6 @@
 package modules.employee.service;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Set;
 
 import jakarta.validation.constraints.Size;
@@ -25,6 +26,7 @@ public class EmployeeBankService {
         this.audit = audit;
     }
 
+    @Schema(name = "BankDetails")
     public record Details(@Size(max = 120) String bankName, @Size(max = 60) String bankAccountNo) {}
 
     public static void checkDelegation(Set<String> permissions) {

@@ -1,5 +1,7 @@
 package modules.workflow;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -16,6 +18,7 @@ import modules.leave.service.LeaveService;
 import shared.common.ApiException;
 import shared.security.CurrentUser;
 
+@Tag(name = "Reports", description = "Read-only company reports.")
 @RestController
 @ConditionalOnProperty(name = "app.workflows.enabled", havingValue = "true")
 @Transactional(readOnly = true)
@@ -28,6 +31,7 @@ public class CompanyReports {
         this.leave = leave;
     }
 
+    @Operation(summary = "Attendance totals by date and status")
     @GetMapping("/api/attendance/report")
     public List<Map<String, Object>> attendance(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                                 @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -39,6 +43,7 @@ public class CompanyReports {
                 """, CurrentUser.tenantId(), from, to);
     }
 
+    @Operation(summary = "Find an employee for a report")
     @GetMapping({"/api/leave/report/employees", "/api/attendance/report/employees"})
     public List<Map<String, Object>> reportEmployees(@RequestParam(defaultValue = "") String search) {
         String term = search.strip();
@@ -49,6 +54,7 @@ public class CompanyReports {
                 """, CurrentUser.tenantId(), term);
     }
 
+    @Operation(summary = "One employee's attendance history")
     @GetMapping("/api/attendance/report/employee-history")
     public List<Map<String, Object>> attendanceHistory(@RequestParam long employeeId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -69,6 +75,7 @@ public class CompanyReports {
         }
     }
 
+    @Operation(summary = "One employee's leave balances")
     @GetMapping("/api/leave/report")
     public List<LeaveService.Balance> leaveBalances(@RequestParam long employeeId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
@@ -77,6 +84,7 @@ public class CompanyReports {
         return leave.balances(employeeId, date);
     }
 
+    @Operation(summary = "Headcount by department and branch")
     @GetMapping("/api/core/headcount-report")
     public List<Map<String, Object>> headcount(@RequestParam(defaultValue = "all") String status) {
         if (!List.of("all", "ACTIVE", "INACTIVE", "LEFT").contains(status)) {
@@ -92,6 +100,7 @@ public class CompanyReports {
                 """, CurrentUser.tenantId(), status, status);
     }
 
+    @Operation(summary = "Payroll totals for a year")
     @GetMapping("/api/payroll/report")
     public List<Map<String, Object>> payroll(@RequestParam int year) {
         if (year < 1900 || year > 2200) throw ApiException.badRequest("Choose a valid payroll year.");

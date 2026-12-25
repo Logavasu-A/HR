@@ -1,5 +1,7 @@
 package modules.notifications.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import modules.notifications.model.Notification;
 import modules.notifications.repository.NotificationRepo;
 
@@ -19,6 +21,7 @@ import shared.common.ApiException;
 import shared.common.PageResponse;
 import shared.security.CurrentUser;
 
+@Tag(name = "Self-service · Notifications", description = "Your in-app notifications.")
 @RestController
 @RequestMapping("/api/notifications")
 public class NotificationController {
@@ -29,6 +32,7 @@ public class NotificationController {
         this.notifications = notifications;
     }
 
+    @Operation(summary = "List your notifications")
     @GetMapping
     public Map<String, Object> list(@RequestParam(required = false) Integer page,
                                     @RequestParam(defaultValue = "20") int size) {
@@ -53,6 +57,7 @@ public class NotificationController {
                 "items", notifications.findTop100ByUserIdOrderByCreatedAtDesc(userId));
     }
 
+    @Operation(summary = "Mark one notification as read")
     @PostMapping("/{id}/read")
     public void read(@PathVariable Long id) {
         Notification n = notifications.findById(id).orElseThrow(() -> ApiException.notFound("Not found"));
@@ -63,6 +68,7 @@ public class NotificationController {
         notifications.save(n);
     }
 
+    @Operation(summary = "Mark all notifications as read")
     @PostMapping("/read-all")
     public void readAll() {
         List<Notification> unread = notifications.findByUserIdAndReadFalse(CurrentUser.get().id());

@@ -1,5 +1,8 @@
 package modules.platform;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.UUID;
@@ -32,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @ConditionalOnProperty(name = {"app.platform.enabled", "app.platform.control-tower.enabled", "app.tenancy.rls.enabled"},
         havingValue = "true")
+@Tag(name = "Platform · Control Tower", description = "Monthly figures across companies.")
 @RequestMapping("/api/platform/control-tower")
 public class PlatformControlTower {
     private final JdbcTemplate jdbc;
@@ -47,8 +51,10 @@ public class PlatformControlTower {
         this.finance = finance;
     }
 
+    @Schema(name = "ControlTowerPassword")
     public record Password(@NotNull @Size(max = 72) String password) {}
 
+    @Operation(summary = "Verify your password for Control Tower")
     @PostMapping("/step-up")
     public ResponseEntity<Map<String, Boolean>> stepUp(@AuthenticationPrincipal PlatformAuth.Owner owner,
                                                        @Valid @RequestBody Password password) {
@@ -66,6 +72,7 @@ public class PlatformControlTower {
         }
     }
 
+    @Operation(summary = "Company report for a month")
     @GetMapping
     @Transactional(timeout = 10)
     public ResponseEntity<JsonNode> report(@RequestParam(required = false) Integer year,

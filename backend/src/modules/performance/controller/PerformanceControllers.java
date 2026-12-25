@@ -1,5 +1,7 @@
 package modules.performance.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import modules.performance.model.Appraisal;
 import modules.performance.model.AppraisalCycle;
 import modules.performance.model.Goal;
@@ -22,6 +24,7 @@ import modules.notifications.service.NotificationService;
 
 public class PerformanceControllers {
 
+    @Tag(name = "Performance · Appraisal Cycles", description = "Review periods.")
     @RestController
     @RequestMapping("/api/performance/cycles")
     public static class Cycles extends CrudController<AppraisalCycle> {
@@ -30,6 +33,7 @@ public class PerformanceControllers {
         }
     }
 
+    @Tag(name = "Performance · Goals", description = "Employee goals and progress.")
     @RestController
     @RequestMapping("/api/performance/goals")
     public static class Goals extends CrudController<Goal> {
@@ -62,6 +66,7 @@ public class PerformanceControllers {
         }
     }
 
+    @Tag(name = "Performance · Appraisals", description = "Self and manager ratings.")
     @RestController
     @RequestMapping("/api/performance/appraisals")
     public static class Appraisals extends CrudController<Appraisal> {
@@ -108,6 +113,7 @@ public class PerformanceControllers {
          * Final score = 70% manager rating + 30% goal achievement (average goal progress in this cycle,
          * weighted by goal weightage, scaled to 5). With no goals the manager rating is used as is.
          */
+        @Operation(summary = "Finalize an appraisal and calculate the score")
         @PostMapping("/{id}/submit")
         public Appraisal finalizeAppraisal(@PathVariable Long id) {
             Appraisal a = load(id);

@@ -1,5 +1,8 @@
 package modules.leave.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import modules.admin.service.MasterRecycleBin;
 import modules.admin.service.RecyclableMasterController;
 
@@ -32,9 +35,11 @@ import shared.common.ApiException;
 
 public class LeaveControllers {
 
+    @Schema(name = "LeaveDecision")
     public record Decision(String remarks) {
     }
 
+    @Tag(name = "Leave · Holiday Lists", description = "Holidays and weekly offs.")
     @RestController
     @RequestMapping("/api/leave/holiday-lists")
     public static class HolidayLists extends CrudController<HolidayList> {
@@ -55,6 +60,7 @@ public class LeaveControllers {
         }
     }
 
+    @Tag(name = "Leave · Types", description = "Leave categories and their rules.")
     @RestController
     @RequestMapping("/api/leave/types")
     public static class Types extends RecyclableMasterController<LeaveType> {
@@ -63,6 +69,7 @@ public class LeaveControllers {
         }
     }
 
+    @Tag(name = "Leave · Allocations", description = "Days granted to employees.")
     @RestController
     @RequestMapping("/api/leave/allocations")
     public static class Allocations extends CrudController<LeaveAllocation> {
@@ -89,6 +96,7 @@ public class LeaveControllers {
         }
     }
 
+    @Tag(name = "Leave · Applications", description = "Leave requests and decisions.")
     @RestController
     @RequestMapping("/api/leave/applications")
     public static class Applications extends CrudResourceController<LeaveApplication> {
@@ -123,16 +131,19 @@ public class LeaveControllers {
             repo.delete(existing);
         }
 
+        @Operation(summary = "Approve a leave application")
         @PostMapping("/{id}/approve")
         public LeaveApplication approve(@PathVariable Long id, @RequestBody(required = false) Decision d) {
             return service.decide(id, true, d == null ? null : d.remarks());
         }
 
+        @Operation(summary = "Reject a leave application")
         @PostMapping("/{id}/reject")
         public LeaveApplication reject(@PathVariable Long id, @RequestBody(required = false) Decision d) {
             return service.decide(id, false, d == null ? null : d.remarks());
         }
 
+        @Operation(summary = "Cancel a leave application")
         @PostMapping("/{id}/cancel")
         public LeaveApplication cancel(@PathVariable Long id) {
             return service.cancel(id, null);

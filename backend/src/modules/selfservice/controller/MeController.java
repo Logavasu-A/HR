@@ -1,5 +1,7 @@
 package modules.selfservice.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
@@ -42,6 +44,7 @@ import shared.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 
 /** Self-service: every endpoint here works on the signed-in user's own employee record only. */
+@Tag(name = "Self-service · My records", description = "Your own profile, leave, attendance, pay, expenses and reviews.")
 @RestController
 @RequestMapping("/api/me")
 @RequiredArgsConstructor
@@ -66,6 +69,7 @@ public class MeController {
     public record SelfRatingRequest(java.math.BigDecimal selfRating) {
     }
 
+    @Operation(summary = "My employee profile")
     @GetMapping("/profile")
     public Employee profile() {
         return employeeService.get(CurrentUser.employeeId());
@@ -73,11 +77,13 @@ public class MeController {
 
     // ---- lookups for the self-service forms (no module permission needed) ----
 
+    @Operation(summary = "Leave types to choose from")
     @GetMapping("/leave-types")
     public List<LeaveType> leaveTypes() {
         return leaveTypeRepo.findAll();
     }
 
+    @Operation(summary = "Expense types to choose from")
     @GetMapping("/expense-types")
     public List<ExpenseType> expenseTypes() {
         return expenseTypeRepo.findAll();
@@ -85,6 +91,7 @@ public class MeController {
 
     // ---- leave ----
 
+    @Operation(summary = "My leave applications")
     @GetMapping("/leaves")
     public Object leaves(@RequestParam(required = false) Integer page,
                          @RequestParam(defaultValue = "20") int size,
@@ -104,16 +111,19 @@ public class MeController {
         return leaveApplications.findByEmployeeIdOrderByFromDateDesc(empId);
     }
 
+    @Operation(summary = "Apply for leave")
     @PostMapping("/leaves")
     public LeaveApplication applyLeave(@RequestBody LeaveApplication body) {
         return leaveService.apply(CurrentUser.employeeId(), body);
     }
 
+    @Operation(summary = "Cancel my leave")
     @PostMapping("/leaves/{id}/cancel")
     public LeaveApplication cancelLeave(@PathVariable Long id) {
         return leaveService.cancel(id, CurrentUser.employeeId());
     }
 
+    @Operation(summary = "My leave balance")
     @GetMapping("/leave-balance")
     public List<LeaveService.Balance> leaveBalance() {
         return leaveService.balances(CurrentUser.employeeId(), LocalDate.now());
@@ -121,6 +131,7 @@ public class MeController {
 
     // ---- attendance ----
 
+    @Operation(summary = "My attendance for a month")
     @GetMapping("/attendance")
     public Object attendance(@RequestParam(required = false) Integer year,
                              @RequestParam(required = false) Integer month,
@@ -147,16 +158,19 @@ public class MeController {
                 empId, ym.atDay(1), ym.atEndOfMonth());
     }
 
+    @Operation(summary = "Today's attendance")
     @GetMapping("/attendance/today")
     public Attendance today() {
         return attendance.findByEmployeeIdAndAttendanceDate(CurrentUser.employeeId(), LocalDate.now()).orElse(null);
     }
 
+    @Operation(summary = "Check in")
     @PostMapping("/check-in")
     public Attendance checkIn() {
         return attendanceService.checkIn(CurrentUser.employeeId());
     }
 
+    @Operation(summary = "Check out")
     @PostMapping("/check-out")
     public Attendance checkOut() {
         return attendanceService.checkOut(CurrentUser.employeeId());
@@ -164,6 +178,7 @@ public class MeController {
 
     // ---- payslips ----
 
+    @Operation(summary = "My payslips")
     @GetMapping("/payslips")
     public Object payslips(@RequestParam(required = false) Integer page,
                            @RequestParam(defaultValue = "20") int size) {
@@ -178,6 +193,7 @@ public class MeController {
 
     // ---- expenses ----
 
+    @Operation(summary = "My expense claims")
     @GetMapping("/expenses")
     public Object expenses(@RequestParam(required = false) Integer page,
                            @RequestParam(defaultValue = "20") int size,
@@ -197,6 +213,7 @@ public class MeController {
         return claims.findByEmployeeIdOrderByClaimDateDesc(empId);
     }
 
+    @Operation(summary = "Submit an expense claim")
     @PostMapping("/expenses")
     public ExpenseClaim submitExpense(@RequestBody ExpenseClaim body) {
         return expenseService.submit(CurrentUser.employeeId(), body);
@@ -204,6 +221,7 @@ public class MeController {
 
     // ---- performance ----
 
+    @Operation(summary = "My goals")
     @GetMapping("/goals")
     public Object goals(@RequestParam(required = false) Integer page,
                         @RequestParam(defaultValue = "20") int size,
@@ -223,6 +241,7 @@ public class MeController {
         return goals.findByEmployeeIdOrderByIdDesc(empId);
     }
 
+    @Operation(summary = "Update goal progress")
     @PostMapping("/goals/{id}/progress")
     public Goal updateProgress(@PathVariable Long id, @RequestBody ProgressRequest req) {
         Goal goal = goals.findById(id).orElseThrow(() -> ApiException.notFound("Goal not found"));
@@ -241,6 +260,7 @@ public class MeController {
         return goals.save(goal);
     }
 
+    @Operation(summary = "My appraisals")
     @GetMapping("/appraisals")
     public Object appraisals(@RequestParam(required = false) Integer page,
                              @RequestParam(defaultValue = "20") int size,
@@ -260,6 +280,7 @@ public class MeController {
         return appraisals.findByEmployeeIdOrderByIdDesc(empId);
     }
 
+    @Operation(summary = "Rate my own appraisal")
     @PostMapping("/appraisals/{id}/self-rating")
     public Appraisal selfRate(@PathVariable Long id, @RequestBody SelfRatingRequest req) {
         Appraisal a = appraisals.findById(id).orElseThrow(() -> ApiException.notFound("Appraisal not found"));

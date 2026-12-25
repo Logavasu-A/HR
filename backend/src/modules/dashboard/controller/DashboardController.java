@@ -1,5 +1,7 @@
 package modules.dashboard.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -38,6 +40,7 @@ import shared.security.CurrentUser;
 import shared.security.FinanceControls;
 
 /** Numbers and chart series for the home screen. */
+@Tag(name = "Dashboard", description = "Numbers and chart series for the home screen.")
 @RestController
 @RequestMapping("/api/dashboard")
 @RequiredArgsConstructor
@@ -54,6 +57,7 @@ public class DashboardController {
     private final JobApplicantRepo applicants;
     private final ObjectProvider<FinanceControls> finance;
 
+    @Operation(summary = "Home screen figures")
     @GetMapping("/summary")
     public Map<String, Object> summary(HttpServletRequest request, HttpServletResponse response) {
         LocalDate today = LocalDate.now();

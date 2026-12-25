@@ -32,7 +32,19 @@ spring:
       "[mail.smtp.timeout]": 5000
       "[mail.smtp.writetimeout]": 5000
 
+springdoc:
+  api-docs:
+    enabled: ${app.docs.enabled}
+  swagger-ui:
+    enabled: ${app.docs.enabled}
+    # The branded page is /docs; this one stays as the plain fallback.
+    validator-url: none
+  override-with-generic-response: false
+
 app:
+  docs:
+    # API documentation at /docs. Off unless a local profile or HRMS_API_DOCS turns it on.
+    enabled: ${HRMS_API_DOCS:false}
   jwt:
     secret: ${JWT_SECRET:}
     expiry-hours: 12

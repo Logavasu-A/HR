@@ -1,5 +1,7 @@
 package modules.platform;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.time.Duration;
@@ -35,6 +37,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Platform · Audit Center", description = "Activity across companies.")
 @RestController
 @Profile("local-isolation")
 @ConditionalOnProperty(name = {"app.platform.enabled", "app.platform.audit-center.enabled"}, havingValue = "true")
@@ -64,6 +67,7 @@ public class PlatformAuditCenter {
                 """, Boolean.class))) throw new IllegalStateException("Audit Center requires its local migration.");
     }
 
+    @Operation(summary = "Search audit events")
     @GetMapping
     @Transactional(timeout = 10)
     public ResponseEntity<Map<String, Object>> events(@AuthenticationPrincipal PlatformAuth.Owner owner,

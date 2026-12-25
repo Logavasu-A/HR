@@ -1,5 +1,8 @@
 package modules.workflow;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -25,6 +28,7 @@ import shared.security.CompanyRecordScope;
 import shared.security.CompanyAccess;
 import shared.security.CurrentUser;
 
+@Tag(name = "Core · Onboarding & Offboarding", description = "Joining and exit checklists.")
 @RestController
 @RequestMapping("/api/core/lifecycle")
 @ConditionalOnProperty(name = "app.workflows.enabled", havingValue = "true")
@@ -39,10 +43,14 @@ public class EmployeeLifecycle {
 
     public enum Kind { ONBOARDING, OFFBOARDING }
     public enum Category { DOCUMENT, ASSET, ACCESS, CLEARANCE, OTHER }
+    @Schema(name = "LifecycleStart")
     public record Start(@NotNull Long employeeId, @NotNull Kind kind, @NotNull LocalDate effectiveDate) {}
+    @Schema(name = "LifecycleTask")
     public record Task(@NotNull Category category, @NotBlank @Size(max = 160) String title) {}
+    @Schema(name = "LifecycleTaskUpdate")
     public record TaskUpdate(@NotNull Boolean completed, @Size(max = 300) String note) {}
 
+    @Operation(summary = "List checklists")
     @GetMapping
     public List<Map<String, Object>> list() {
         return jdbc.queryForList("""
@@ -56,6 +64,7 @@ public class EmployeeLifecycle {
                 """, CurrentUser.tenantId());
     }
 
+    @Operation(summary = "List tasks of a checklist")
     @GetMapping("/{id}/tasks")
     public List<Map<String, Object>> tasks(@PathVariable long id) {
         return jdbc.queryForList("""
@@ -64,6 +73,7 @@ public class EmployeeLifecycle {
                 """, CurrentUser.tenantId(), id);
     }
 
+    @Operation(summary = "Start a checklist")
     @PostMapping
     @Transactional
     public Map<String, Long> start(@Valid @RequestBody Start request) {
@@ -86,6 +96,7 @@ public class EmployeeLifecycle {
         return Map.of("id", id);
     }
 
+    @Operation(summary = "Add a task")
     @PostMapping("/{id}/tasks")
     @Transactional
     public void addTask(@PathVariable long id, @Valid @RequestBody Task task) {
@@ -93,6 +104,7 @@ public class EmployeeLifecycle {
         insertTask(id, task);
     }
 
+    @Operation(summary = "Update a task")
     @PutMapping("/{id}/tasks/{taskId}")
     @Transactional
     public void updateTask(@PathVariable long id, @PathVariable long taskId, @Valid @RequestBody TaskUpdate update) {
@@ -107,6 +119,7 @@ public class EmployeeLifecycle {
         if (updated == 0) throw ApiException.notFound("Checklist task not found.");
     }
 
+    @Operation(summary = "Complete a checklist")
     @PutMapping("/{id}/complete")
     @Transactional
     public void complete(@PathVariable long id) {

@@ -34,8 +34,17 @@ pgpass.conf
 *.secret.*
 !*.secret.example
 
+# Certificates and private keys (for HTTPS)
+*.pfx
+*.p12
+*.pem
+*.key
+*.jks
+
 # Logs and test output
 *.log
+replay_pid*
+*.hprof
 /frontend/coverage/
 /frontend/playwright-report/
 /frontend/test-results/

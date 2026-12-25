@@ -1,5 +1,7 @@
 package modules.platform;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.net.URI;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -35,6 +37,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import shared.common.ApiException;
 
+@Tag(name = "Platform · Companies", description = "Company onboarding, status and invitations.")
 @RestController
 @RequestMapping("/api/platform")
 @ConditionalOnProperty(name = "app.platform.enabled", havingValue = "true")
@@ -79,6 +82,7 @@ public class PlatformCompanies {
                                 @NotBlank @Email @Size(max = 80) String adminEmail) {}
     public record InvitationRecipient(@NotBlank @Email @Size(max = 80) String adminEmail) {}
 
+    @Operation(summary = "Platform dashboard")
     @GetMapping("/dashboard")
     public Map<String, Object> dashboard(@AuthenticationPrincipal PlatformAuth.Owner owner) {
         return Map.of("counts", jdbc.queryForMap("""
@@ -93,6 +97,7 @@ public class PlatformCompanies {
                         """) : List.of());
     }
 
+    @Operation(summary = "Search companies")
     @GetMapping("/companies")
     public Map<String, Object> companies(@RequestParam(defaultValue = "") String search,
                                          @RequestParam(defaultValue = "") String status,
@@ -121,6 +126,7 @@ public class PlatformCompanies {
         return page(records, index, COMPANY_PAGE_SIZE, total);
     }
 
+    @Operation(summary = "Platform activity log")
     @GetMapping("/activity")
     public Map<String, Object> activity(@RequestParam(defaultValue = "") String action,
                                         @RequestParam(defaultValue = "0") int page) {
@@ -146,6 +152,7 @@ public class PlatformCompanies {
                 "totalPages", (total + size - 1) / size, "first", index == 0, "last", (index + 1L) * size >= total);
     }
 
+    @Operation(summary = "Company details")
     @GetMapping("/companies/{id}")
     public Map<String, Object> company(@PathVariable UUID id, @AuthenticationPrincipal PlatformAuth.Owner owner) {
         var result = new LinkedHashMap<>(onboarding.details(id));
@@ -154,6 +161,7 @@ public class PlatformCompanies {
         return result;
     }
 
+    @Operation(summary = "Choices for the company form")
     @GetMapping("/companies/form-options")
     public Map<String, List<String>> formOptions() {
         return Map.of("timezones", ZoneId.getAvailableZoneIds().stream().sorted().toList(),
@@ -161,33 +169,39 @@ public class PlatformCompanies {
                         .map(Currency::getCurrencyCode).sorted().toList());
     }
 
+    @Operation(summary = "Onboard a company")
     @PostMapping("/companies")
     public Map<String, Boolean> create(@Valid @RequestBody CreateCompany request, @AuthenticationPrincipal PlatformAuth.Owner owner) {
         return Map.of("delivered", deliver(onboarding.create(request.company(), request.adminEmail(), fresh(owner))));
     }
 
+    @Operation(summary = "Edit a company")
     @PutMapping("/companies/{id}")
     public void edit(@PathVariable UUID id, @Valid @RequestBody CompanyOnboarding.CompanyDetails request,
                      @AuthenticationPrincipal PlatformAuth.Owner owner) {
         onboarding.edit(id, request, fresh(owner));
     }
 
+    @Operation(summary = "Suspend a company")
     @PostMapping("/companies/{id}/suspend")
     public void suspend(@PathVariable UUID id, @AuthenticationPrincipal PlatformAuth.Owner owner) {
         onboarding.changeStatus(id, true, fresh(owner));
     }
 
+    @Operation(summary = "Reactivate a company")
     @PostMapping("/companies/{id}/reactivate")
     public void reactivate(@PathVariable UUID id, @AuthenticationPrincipal PlatformAuth.Owner owner) {
         onboarding.changeStatus(id, false, fresh(owner));
     }
 
+    @Operation(summary = "Email the invitation again")
     @PostMapping("/companies/{id}/invitation/resend")
     public Map<String, Boolean> resend(@PathVariable UUID id, @Valid @RequestBody(required = false) InvitationRecipient recipient,
                                       @AuthenticationPrincipal PlatformAuth.Owner owner) {
         return Map.of("delivered", deliver(onboarding.resend(id, recipient == null ? null : recipient.adminEmail(), fresh(owner), false)));
     }
 
+    @Operation(summary = "Create a local invitation link")
     @PostMapping("/companies/{id}/invitation/local")
     public ResponseEntity<Map<String, String>> localInvitation(@PathVariable UUID id,
             @Valid @RequestBody(required = false) InvitationRecipient recipient,
@@ -200,6 +214,7 @@ public class PlatformCompanies {
                 .body(Map.of("link", localOrigin.resolve("/accept-admin-invite#" + invitation.secret()).toString()));
     }
 
+    @Operation(summary = "Revoke the invitation")
     @PostMapping("/companies/{id}/invitation/revoke")
     public void revoke(@PathVariable UUID id, @AuthenticationPrincipal PlatformAuth.Owner owner) {
         onboarding.revoke(id, fresh(owner));

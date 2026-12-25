@@ -1,5 +1,7 @@
 package modules.workflow;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +27,7 @@ import shared.common.ApiException;
 import shared.security.CompanyRecordScope;
 import shared.security.CurrentUser;
 
+@Tag(name = "Self-service · Approval Inbox", description = "Pending approvals, delegation and reminders.")
 @RestController
 @RequestMapping("/api/me/workflow")
 @ConditionalOnProperty(name = "app.workflows.enabled", havingValue = "true")
@@ -47,6 +50,7 @@ public class ApprovalInbox {
     public record Reminder(@NotNull OffsetDateTime dueAt) {}
     private record InboxSource(String module, String permissionGroup, String kind, String table, String title, String detail) {}
 
+    @Operation(summary = "Items waiting for my approval")
     @GetMapping("/inbox")
     public Map<String, Object> inbox() {
         var user = CurrentUser.get();
@@ -98,6 +102,7 @@ public class ApprovalInbox {
         return Map.of("items", items, "reminders", reminders, "delegatable", delegatable());
     }
 
+    @Operation(summary = "My approval delegations")
     @GetMapping("/delegations")
     public Map<String, Object> delegations() {
         var user = CurrentUser.get();
@@ -120,6 +125,7 @@ public class ApprovalInbox {
         return Map.of("modules", modules, "candidates", candidates, "entries", entries);
     }
 
+    @Operation(summary = "Delegate my approvals")
     @PostMapping("/delegations")
     @Transactional
     public void delegate(@Valid @RequestBody Delegation request) {
@@ -149,6 +155,7 @@ public class ApprovalInbox {
                 """, user.tenantId(), user.id(), request.delegateId(), request.module(), now, request.expiresAt(), request.reason().strip());
     }
 
+    @Operation(summary = "Revoke a delegation")
     @DeleteMapping("/delegations/{id}")
     @Transactional
     public void revoke(@PathVariable long id) {
@@ -159,6 +166,7 @@ public class ApprovalInbox {
                 """, user.tenantId(), id, user.id()) == 0) throw ApiException.notFound("Delegation not found.");
     }
 
+    @Operation(summary = "Set a review reminder")
     @PostMapping("/reminder")
     @Transactional
     public void remind(@Valid @RequestBody Reminder request) {

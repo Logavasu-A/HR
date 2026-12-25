@@ -1,5 +1,8 @@
 package modules.expense.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import modules.admin.service.MasterRecycleBin;
 import modules.admin.service.RecyclableMasterController;
 
@@ -29,9 +32,11 @@ import shared.common.ChildRecordIds;
 
 public class ExpenseControllers {
 
+    @Schema(name = "ExpenseDecision")
     public record Decision(String remarks) {
     }
 
+    @Tag(name = "Expense · Types", description = "Kinds of expense that can be claimed.")
     @RestController
     @RequestMapping("/api/expense/types")
     public static class Types extends RecyclableMasterController<ExpenseType> {
@@ -40,6 +45,7 @@ public class ExpenseControllers {
         }
     }
 
+    @Tag(name = "Expense · Claims", description = "Expense claims, from submission to payment.")
     @RestController
     @RequestMapping("/api/expense/claims")
     public static class Claims extends CrudController<ExpenseClaim> {
@@ -87,22 +93,26 @@ public class ExpenseControllers {
             repo.delete(existing);
         }
 
+        @Operation(summary = "Approve a claim")
         @PostMapping("/{id}/approve")
         public ExpenseClaim approve(@PathVariable Long id, @RequestBody(required = false) Decision d) {
             return service.decide(id, ApprovalStatus.APPROVED, d == null ? null : d.remarks());
         }
 
+        @Operation(summary = "Reject a claim")
         @PostMapping("/{id}/reject")
         public ExpenseClaim reject(@PathVariable Long id, @RequestBody(required = false) Decision d) {
             return service.decide(id, ApprovalStatus.REJECTED, d == null ? null : d.remarks());
         }
 
+        @Operation(summary = "Mark a claim as paid")
         @PostMapping("/{id}/pay")
         public ExpenseClaim pay(@PathVariable Long id) {
             return service.decide(id, ApprovalStatus.PAID, null);
         }
     }
 
+    @Tag(name = "Expense · Advances", description = "Money advanced to employees.")
     @RestController
     @RequestMapping("/api/expense/advances")
     public static class Advances extends CrudController<EmployeeAdvance> {
@@ -122,16 +132,19 @@ public class ExpenseControllers {
             return repo.save(body);
         }
 
+        @Operation(summary = "Approve an advance")
         @PostMapping("/{id}/approve")
         public EmployeeAdvance approve(@PathVariable Long id) {
             return setStatus(id, ApprovalStatus.APPROVED);
         }
 
+        @Operation(summary = "Reject an advance")
         @PostMapping("/{id}/reject")
         public EmployeeAdvance reject(@PathVariable Long id) {
             return setStatus(id, ApprovalStatus.REJECTED);
         }
 
+        @Operation(summary = "Mark an advance as paid")
         @PostMapping("/{id}/pay")
         public EmployeeAdvance pay(@PathVariable Long id) {
             return setStatus(id, ApprovalStatus.PAID);

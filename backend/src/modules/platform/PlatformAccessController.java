@@ -1,5 +1,8 @@
 package modules.platform;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -22,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import shared.common.ApiException;
 
+@Tag(name = "Platform · Access Center", description = "Roles of platform accounts.")
 @RestController
 @RequestMapping("/api/platform/access")
 @RequiredArgsConstructor
@@ -29,8 +33,10 @@ import shared.common.ApiException;
 public class PlatformAccessController {
     private final JdbcTemplate jdbc;
 
+    @Schema(name = "PlatformRoleChange")
     public record Change(@NotBlank String role, @NotBlank @Size(max = 200) String reason) {}
 
+    @Operation(summary = "List platform accounts")
     @GetMapping
     public List<Map<String, Object>> list() {
         return jdbc.queryForList("""
@@ -39,6 +45,7 @@ public class PlatformAccessController {
                 """);
     }
 
+    @Operation(summary = "Change a platform account's role")
     @PutMapping("/{id}")
     @Transactional
     public void change(@PathVariable UUID id, @Valid @RequestBody Change change,

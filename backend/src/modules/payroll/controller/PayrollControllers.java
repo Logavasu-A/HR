@@ -1,5 +1,7 @@
 package modules.payroll.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import modules.payroll.model.PayrollRun;
 import modules.payroll.model.SalaryAssignment;
 import modules.payroll.model.SalaryComponent;
@@ -33,6 +35,7 @@ public class PayrollControllers {
     public record RunRequest(Integer year, Integer month) {
     }
 
+    @Tag(name = "Payroll · Salary Components", description = "Earnings and deductions.")
     @RestController
     @RequestMapping("/api/payroll/components")
     public static class Components extends CrudController<SalaryComponent> {
@@ -41,6 +44,7 @@ public class PayrollControllers {
         }
     }
 
+    @Tag(name = "Payroll · Salary Structures", description = "How components make up a salary.")
     @RestController
     @RequestMapping("/api/payroll/structures")
     public static class Structures extends CrudController<SalaryStructure> {
@@ -61,6 +65,7 @@ public class PayrollControllers {
         }
     }
 
+    @Tag(name = "Payroll · Salary Assignments", description = "Each employee's structure and base amount.")
     @RestController
     @RequestMapping("/api/payroll/assignments")
     public static class Assignments extends CrudController<SalaryAssignment> {
@@ -69,6 +74,7 @@ public class PayrollControllers {
         }
     }
 
+    @Tag(name = "Payroll · Runs", description = "Monthly payroll calculation and salary slips.")
     @RestController
     @RequestMapping("/api/payroll/runs")
     public static class Runs {
@@ -83,6 +89,7 @@ public class PayrollControllers {
             this.service = service;
         }
 
+        @Operation(summary = "List payroll runs")
         @GetMapping
         public Object list(@RequestParam(required = false) Integer page,
                            @RequestParam(defaultValue = "20") int size) {
@@ -93,6 +100,7 @@ public class PayrollControllers {
         }
 
         /** Calculates draft slips for the month; safe to repeat until the run is submitted. */
+        @Operation(summary = "Calculate draft slips for a month")
         @PostMapping
         public PayrollRun run(@RequestBody RunRequest req) {
             if (req.year() == null || req.month() == null) {
@@ -101,6 +109,7 @@ public class PayrollControllers {
             return service.run(req.year(), req.month());
         }
 
+        @Operation(summary = "List salary slips of a run")
         @GetMapping("/{id}/slips")
         public Object slips(@PathVariable Long id,
                             @RequestParam(required = false) Integer page,
@@ -111,11 +120,13 @@ public class PayrollControllers {
             return slips.findByRunIdOrderByEmployeeEmployeeCode(id);
         }
 
+        @Operation(summary = "Submit (finalize) a payroll run")
         @PostMapping("/{id}/submit")
         public PayrollRun submit(@PathVariable Long id) {
             return service.submit(id);
         }
 
+        @Operation(summary = "Delete a payroll run")
         @DeleteMapping("/{id}")
         public void delete(@PathVariable Long id) {
             service.deleteRun(id);

@@ -1,5 +1,7 @@
 package modules.admin.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import modules.admin.model.AppUser;
 import modules.admin.model.Role;
 import modules.admin.repository.RoleRepo;
@@ -36,6 +38,7 @@ import shared.tenancy.TenantDatabaseScope;
 
 public class AdminControllers {
 
+    @Tag(name = "Admin · Users", description = "Company sign-in accounts.")
     @RestController
     @RequestMapping("/api/admin/users")
     public static class Users extends CrudController<AppUser> {
@@ -153,6 +156,7 @@ public class AdminControllers {
         }
     }
 
+    @Tag(name = "Admin · Roles", description = "Roles and the permissions they grant.")
     @RestController
     @RequestMapping("/api/admin/roles")
     public static class Roles extends CrudController<Role> {
@@ -194,6 +198,7 @@ public class AdminControllers {
         }
     }
 
+    @Tag(name = "Admin · Audit & Permissions", description = "Company audit log and the permission catalogue.")
     @RestController
     @RequestMapping("/api/admin")
     public static class Misc {
@@ -206,6 +211,7 @@ public class AdminControllers {
             this.scope = scope;
         }
 
+        @Operation(summary = "Company audit log")
         @GetMapping("/audit-logs")
         public Object auditLogs(@RequestParam(required = false) Integer page,
                                 @RequestParam(defaultValue = "20") int size,
@@ -220,6 +226,7 @@ public class AdminControllers {
         }
 
         /** Every permission value a role can hold. */
+        @Operation(summary = "List every permission a role can hold")
         @GetMapping("/permissions")
         public List<String> permissions() {
             var out = new LinkedHashSet<String>();

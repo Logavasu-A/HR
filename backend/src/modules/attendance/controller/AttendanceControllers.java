@@ -1,5 +1,7 @@
 package modules.attendance.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import modules.admin.service.MasterRecycleBin;
 import modules.admin.service.RecyclableMasterController;
 
@@ -25,6 +27,7 @@ import shared.common.PageResponse;
 
 public class AttendanceControllers {
 
+    @Tag(name = "Attendance · Shifts", description = "Shift timings and grace minutes.")
     @RestController
     @RequestMapping("/api/attendance/shifts")
     public static class Shifts extends RecyclableMasterController<ShiftType> {
@@ -33,6 +36,7 @@ public class AttendanceControllers {
         }
     }
 
+    @Tag(name = "Attendance · Records", description = "Daily attendance marks. Lists cover the last two months and the coming month.")
     @RestController
     @RequestMapping("/api/attendance/records")
     public static class Records extends CrudController<Attendance> {
@@ -80,6 +84,7 @@ public class AttendanceControllers {
         }
     }
 
+    @Tag(name = "Attendance · Summary", description = "Monthly totals per employee.")
     @RestController
     @RequestMapping("/api/attendance/summary")
     public static class Summary {
@@ -90,6 +95,7 @@ public class AttendanceControllers {
             this.service = service;
         }
 
+        @Operation(summary = "Monthly attendance summary")
         @GetMapping
         public Map<String, Object> get(@RequestParam(required = false) Integer year,
                                        @RequestParam(required = false) Integer month) {
