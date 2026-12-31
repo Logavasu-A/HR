@@ -5,6 +5,36 @@
 
 ---
 
+## Screenshots
+
+The company and people shown are made-up demo data.
+
+### Company dashboard
+
+![Company dashboard](docs/screenshots/company-dashboard.jpg)
+
+Headcount, attrition, pending requests and charts for one company.
+
+### Platform Control Tower
+
+![Platform Control Tower](docs/screenshots/platform-control-tower.jpg)
+
+Totals and monthly activity across all companies.
+
+### Employee list
+
+![Employee list](docs/screenshots/employee-list.jpg)
+
+Searchable employee records with department, designation and status.
+
+### Payroll runs
+
+![Payroll runs](docs/screenshots/payroll-run.jpg)
+
+Monthly payroll runs with status, slip count and total net pay.
+
+---
+
 ## 1. System Overview & Dual-Plane Capabilities
 
 The platform operates on a **Dual-Plane Architecture**:
@@ -351,7 +381,7 @@ Spring Boot listens on `http://127.0.0.1:8081`. Vite forwards `/api` requests to
 
 ### Outgoing email
 
-The configured Gmail sender is `logavasu02@gmail.com`. To enable delivery, set `HRMS_MAIL_ENABLED=true` and set `HRMS_SMTP_APP_PASSWORD` to a Gmail App Password in the backend process environment or the ignored local properties file. Restart Spring Boot after changing the settings. Use the public HTTPS frontend origin for invitations sent to remote recipients. [Google App Password help](https://support.google.com/accounts/answer/185833)
+The configured Gmail sender is `your-sender@gmail.com`. To enable delivery, set `HRMS_MAIL_ENABLED=true` and set `HRMS_SMTP_APP_PASSWORD` to a Gmail App Password in the backend process environment or the ignored local properties file. Restart Spring Boot after changing the settings. Use the public HTTPS frontend origin for invitations sent to remote recipients. [Google App Password help](https://support.google.com/accounts/answer/185833)
 
 #### 2. Start the Frontend
 In a second terminal, navigate to `frontend` and run:
